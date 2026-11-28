@@ -1,0 +1,32 @@
+name: Phase 3.1B Amazon Catalogue Identification Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KEEPA_API_KEY: ''
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_phase31b_catalogue.py tests/test_phase31a_providers.py tests/test_provider_readiness.py tests/test_historical_provider.py tests/test_phase3d_matching.py --junitxml=phase31b-tests.xml
+      - run: python phase31b_catalogue.py > phase31b_report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase31b-catalogue-evidence
+          path: |
+            phase31b-tests.xml
+            phase31b_report.json
+          if-no-files-found: error
+          retention-days: 7
