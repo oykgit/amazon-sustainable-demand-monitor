@@ -1,0 +1,100 @@
+name: Phase 3.0H Consolidated Verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: phase3
+            user: phase3e_test
+            db: phase3e_test
+          - suite: ebay
+            user: ebay_test
+            db: ebay_phase2r_test
+          - suite: legacy
+            user: storage_test
+            db: storage_test
+          - suite: staging
+            user: phase2u_admin
+            db: phase2u_test
+    name: Verification (${{ matrix.suite }})
+    env:
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      COMMERCIAL_STORAGE_MODE: legacy
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      EBAY_NOTIFICATION_ENDPOINT: ''
+      EBAY_VERIFICATION_TOKEN: ''
+      EBAY_PHASE2D_AUTH_TEST: '0'
+      AUTHORIZED_FEED_URL: ''
+      AUTHORIZED_FEED_HOST: ''
+      AUTHORIZED_FEED_PROVIDER: ''
+      AUTHORIZED_FEED_PERMISSION_REF: ''
+      BREVO_API_KEY: ''
+      PHASE3E_LOCAL_PG: ${{ matrix.suite == 'phase3' && '1' || '0' }}
+      EBAY_LOCAL_PG_TEST: ${{ matrix.suite == 'ebay' && '1' || '0' }}
+      PHASE2T3A_LOCAL_PG: ${{ matrix.suite == 'legacy' && '1' || '0' }}
+      PHASE2U_LOCAL_PG: ${{ matrix.suite == 'staging' && '1' || '0' }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ${{ matrix.user }}
+          POSTGRES_DB: ${{ matrix.db }}
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U ${{ matrix.user }} -d ${{ matrix.db }}"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt pytest psycopg2-binary
+      - name: Phase 3 contract and interface tests
+        if: matrix.suite == 'phase3'
+        run: python -m pytest -v -ra tests/test_phase3*.py --junitxml=phase3h-tests.xml
+      - name: eBay privacy and HTTP integration tests
+        if: matrix.suite == 'ebay'
+        run: python -m pytest -v -ra tests/test_ebay*.py --junitxml=phase3h-tests.xml
+      - name: Legacy commercial and storage regression
+        if: matrix.suite == 'legacy'
+        run: python -m pytest -v -ra --ignore-glob='tests/test_ebay*.py' --ignore-glob='tests/test_phase3*.py' --ignore=tests/test_phase2u.py tests --junitxml=phase3h-tests.xml
+      - name: Controlled staging integration
+        if: matrix.suite == 'staging'
+        run: python -m pytest -v -ra tests/test_phase2u.py --junitxml=phase3h-tests.xml
+      - name: Require all selected tests to execute
+        if: matrix.suite == 'phase3' || matrix.suite == 'ebay' || matrix.suite == 'staging'
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root=ET.parse('phase3h-tests.xml').getroot()
+          skipped=root.findall('.//testcase/skipped')
+          if skipped:
+              raise SystemExit(f'Unexpected skipped tests: {len(skipped)}')
+          PY
+      - name: Consolidated offline rehearsal
+        if: matrix.suite == 'phase3'
+        run: |
+          set -o pipefail
+          python phase3h_verify.py | tee phase3h_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase3h-${{ matrix.suite }}-evidence
+          path: |
+            phase3h-tests.xml
+            phase3h_report.json
+          if-no-files-found: warn
+          retention-days: 7
