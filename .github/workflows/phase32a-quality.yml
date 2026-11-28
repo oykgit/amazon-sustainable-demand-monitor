@@ -1,0 +1,50 @@
+name: Phase 3.2A Historical Evidence Quality Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEEPA_API_KEY: ''
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest streamlit pandas
+      - name: Historical quality and regression tests
+        run: python -m pytest -q tests/test_phase32a_quality.py tests/test_phase31*.py tests/test_provider_readiness.py tests/test_historical_provider.py tests/test_phase3d_matching.py --junitxml=phase32a-tests.xml
+      - name: Require all selected tests to execute
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('phase32a-tests.xml').getroot().findall('.//testcase')
+          if len(cases)<415 or any(x.find(k) is not None for x in cases for k in ('skipped','failure','error')):
+              raise SystemExit('Incomplete or failed regression evidence')
+          print(f'{len(cases)} executed test cases')
+          PY
+      - name: Offline quality rehearsal
+        run: |
+          set -o pipefail
+          python phase32a_quality.py | tee phase32a_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase32a-quality-evidence
+          path: |
+            phase32a-tests.xml
+            phase32a_report.json
+          if-no-files-found: warn
+          retention-days: 7
