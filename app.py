@@ -101,6 +101,10 @@ if page == 'Overview':
     with st.expander('Phase 3.0F — Marketplace intelligence preview', expanded=False):
         render_preview(st)
 
+    from phase31g_research import render_preview as render_amazon_research
+    with st.expander('Phase 3.1G — Amazon commercial intelligence preview', expanded=False):
+        render_amazon_research(st)
+
     st.subheader('Automated commercial assessment — latest Neon evidence')
     st.caption('Automatically loads stored evidence when Overview opens. No CSV upload, manual price entry, provider call, or database write. This is not a verified Amazon opportunity feed.')
     if database_configured():
