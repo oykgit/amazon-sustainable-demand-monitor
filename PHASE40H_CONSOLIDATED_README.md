@@ -1,0 +1,12 @@
+# Phase 4.0H — Consolidated Dual-Engine Discovery Verification
+
+Offline audit only. This update does not close Phase 4.0 or authorize production. All five outstanding gates from Phase 4.0G remain mandatory. No live provider requests, production Neon migration, paid calls or purchasing are enabled.
+
+## Install
+Add the four new source/test/workflow/documentation files and the eight original ZIP files under `phase40h_evidence/` to main. Do not extract the inner evidence archives or replace earlier files. Run **Phase 4.0H Consolidated Dual-Engine Discovery Verification** manually. The workflow retains all 43 previous regression paths, adds the 25 new tests and requires at least 1,371 distinct successful test identities, with no failures, errors or skips. It starts a disposable local PostgreSQL 16 service, regenerates eight reports, audits them, compares all reports with archived evidence, and uploads `phase40h-consolidated-evidence` even on failure. Review the workflow status, XML and audit JSON.
+
+## Local
+`python phase40h_consolidated.py` checks historical evidence only and returns `ARCHIVED_ONLY` when successful. `python -m pytest -q tests/test_phase40h_consolidated.py` tests the audit and tampering detection. For full fresh verification use `python phase40h_consolidated.py --fresh-dir phase40h-fresh` after generating all eight named JSON reports exactly as in the workflow. Missing or malformed evidence fails closed. Never substitute archived PostgreSQL evidence for fresh execution.
+
+## Scope
+Checks cover archive integrity, cumulative test identities, blocked provider routes, discovery counts, enrichment identity and price linkage, arithmetic under the fixed synthetic financial policy (including stress scenarios), queue identities/decisions/allowances, SQLite/PostgreSQL parity, dashboard values, safety flags and mandatory gates. This is not a full independent replay of daily cash flows, an external evidence authenticity audit, or proof of marketplace profitability. The fresh report comparison is exact at JSON value level; any change requires review. SHA256 digests pin the original uploaded archives, not independently authenticated GitHub provenance. No source changes to phases A–G. Actual fee quotes, FBM comparisons, product-specific competition and provenance, Neon role/migration/cross-run persistence, provider access/refresh/quotas and deployment remain outstanding. Phase 4.0 cannot be marked complete solely on the basis of this offline audit.
