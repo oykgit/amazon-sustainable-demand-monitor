@@ -117,6 +117,10 @@ if page == 'Overview':
     with st.expander('Phase 3.4G — Profitability intelligence preview', expanded=False):
         render_profitability_assessment(st)
 
+    from phase40g_dashboard import render_preview as render_discovery_dashboard
+    with st.expander('Phase 4.0G — Unified discovery and scheduling preview', expanded=False):
+        render_discovery_dashboard(st)
+
     st.subheader('Automated commercial assessment — latest Neon evidence')
     st.caption('Automatically loads stored evidence when Overview opens. No CSV upload, manual price entry, provider call, or database write. This is not a verified Amazon opportunity feed.')
     if database_configured():
