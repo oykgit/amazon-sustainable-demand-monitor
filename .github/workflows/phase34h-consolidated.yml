@@ -78,8 +78,8 @@ jobs:
           print(f'{len(cases)} executed test cases; {len(identities)} unique; {len(bad)} unsuccessful outcomes')
           for item in duplicates: print('Duplicate:', item)
           for item in bad: print('Unsuccessful:', item)
-          if len(identities) < 1044 or duplicates or bad:
-              raise SystemExit('Incomplete or failed regression evidence: require at least 1044 unique successful tests')
+          if len(identities) < 1046 or duplicates or bad:
+              raise SystemExit('Incomplete or failed regression evidence: require at least 1046 unique successful tests')
           PY
       - name: Generate fresh evidence and audit
         run: |
