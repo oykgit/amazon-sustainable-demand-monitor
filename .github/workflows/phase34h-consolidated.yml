@@ -1,0 +1,51 @@
+name: Phase 3.4H Consolidated Profitability Verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      KEEPA_API_KEY: ''
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest streamlit
+      - name: Cumulative regression tests
+        run: python -m pytest -q --junitxml=phase34h-tests.xml
+      - name: Generate fresh evidence and audit
+        run: |
+          mkdir -p phase34h-fresh
+          for spec in a:revenue b:fulfilment c:operating d:metrics e:stress f:capital g:dashboard; do
+            letter=${spec%:*}
+            module=${spec#*:}
+            python "phase34${letter}_${module}.py" > "phase34h-fresh/phase34${letter}_report.json"
+          done
+          python phase34h_consolidated.py --fresh-dir phase34h-fresh
+      - name: Upload diagnostic evidence even if gate fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase34h-consolidated-evidence
+          path: |
+            phase34h-tests.xml
+            phase34h_report.json
+            phase34h-fresh/*.json
+          if-no-files-found: warn
+          retention-days: 7
