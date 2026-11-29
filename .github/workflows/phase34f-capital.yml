@@ -1,0 +1,56 @@
+name: Phase 3.4F Capital Efficiency and Inventory Turnover Intelligence Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEEPA_API_KEY: ''
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest streamlit pandas
+      - name: Competition and historical regression tests
+        run: python -m pytest -q tests/test_phase34f_capital.py tests/test_phase34e_stress.py tests/test_phase34d_metrics.py tests/test_phase34c_operating.py tests/test_phase34b_fulfilment.py tests/test_phase34a_revenue.py tests/test_phase33h_verify.py tests/test_phase33g_dashboard.py tests/test_phase33f_logistics.py tests/test_phase33e_suppliers.py tests/test_phase33d_reviews.py tests/test_phase33c_brands.py tests/test_phase33b_sellers.py tests/test_phase33a_competition.py tests/test_phase32h_verify.py tests/test_phase32g_dashboard.py tests/test_phase32f_scoring.py tests/test_phase32e_price.py tests/test_phase32d_seasonality.py tests/test_phase32c_sustained.py tests/test_phase32b_rank.py tests/test_phase32a_quality.py tests/test_phase31*.py tests/test_provider_readiness.py tests/test_historical_provider.py tests/test_phase3d_matching.py --junitxml=phase34f-tests.xml
+      - name: Require all selected tests to execute
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('phase34f-tests.xml').getroot().findall('.//testcase')
+          from collections import Counter
+          identities = Counter((x.get('classname'), x.get('name')) for x in cases)
+          duplicates = [key for key, n in identities.items() if n > 1]
+          bad = [(x.get('classname'), x.get('name'), k) for x in cases for k in ('skipped','failure','error') if x.find(k) is not None]
+          print(f'{len(cases)} executed test cases; {len(identities)} unique; {len(bad)} unsuccessful outcomes')
+          for item in duplicates: print('Duplicate:', item)
+          for item in bad: print('Unsuccessful:', item)
+          if len(identities)<996 or duplicates or bad:
+              raise SystemExit('Incomplete or failed regression evidence: require at least 996 unique successful tests')
+          PY
+      - name: Capital efficiency rehearsal
+        run: |
+          set -o pipefail
+          python phase34f_capital.py | tee phase34f_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase34f-capital-evidence
+          path: |
+            phase34f-tests.xml
+            phase34f_report.json
+          if-no-files-found: warn
+          retention-days: 7
