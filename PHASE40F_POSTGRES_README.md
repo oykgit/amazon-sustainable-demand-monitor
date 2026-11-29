@@ -1,0 +1,7 @@
+# Phase 4.0F — PostgreSQL persistence verification
+
+Add the four files at their archive paths. Existing scheduler and workflow remain unchanged. Run **Phase 4.0F PostgreSQL Persistence and Concurrency Tests** manually on main. Download `phase40f-postgres-evidence` from Summary. Expected 1301 unique successful tests, including nine requiring actual disposable PostgreSQL. Local environment may skip these; CI must not skip any.
+
+The adapter reuses the SQLite scheduler state machine and translates its limited SQL dialect. Each rehearsal creates a randomly named schema in the fixed local PostgreSQL 16 service and drops it on exit. A transaction-level exclusive lock on the clock table serializes all queue mutations, including quota consumption, duplicate insertion and leases. This is intentionally conservative and may limit throughput. The database is not Neon; there is no remote DSN, role provisioning, production schema migration, scheduled cross-workflow persistence or live collection. Never point this test at production. The fixed local service password is a disposable CI fixture only. No secret changes required.
+
+The workflow tests separate connections, concurrent claims and duplicate ingestion, rollback, expiry, retry suspension and schema isolation. Report safety counters describe external/production actions, not local test database writes. Phase 4.0E completion and real provider refresh/quotas remain required. Production role design and authorized Neon migration are separate gates.
