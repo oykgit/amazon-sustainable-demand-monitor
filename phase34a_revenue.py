@@ -82,12 +82,12 @@ def assess(rows, *, sale, fee, logistics, budget_eur='750', reserve_percent=20, 
 def financial_fixture(ctx,marketplace='AMAZON'):
     market=ctx['market']; currency=MARKETS[market]
     sale=dict(scope='SYNTHETIC_SALE',market=market,currency=currency,engine=ctx['engine'],target_asin=ctx['target']['asin'],marketplace=marketplace,category='FIXTURE_CATEGORY',observed_at=ctx['observed_at'],gross_item='25',gross_shipping='0',vat_status='REGISTERED',output_vat_percent='23' if market=='IE' else '20')
-    fee=dict(scope='SYNTHETIC_FEE',market=market,currency=currency,marketplace=marketplace,category=sale['category'],observed_at=ctx['observed_at'],effective_from='2026-11-01T00:00:00Z',effective_until='2026-12-01T00:00:00Z',basis='GROSS_ORDER',percent='15',minimum='0.30',fixed='0',fee_vat_percent='23' if market=='IE' else '20',fee_vat_recovery_percent='100')
+    fee=dict(scope='SYNTHETIC_FEE',market=market,currency=currency,marketplace=marketplace,category=sale['category'],observed_at=ctx['observed_at'],effective_from='2026-11-01T00:00:00Z',effective_until='2026-12-01T00:00:00Z',basis='GROSS_ORDER',percent='15',minimum='0.30',fixed='0.30' if marketplace=='EBAY' else '0',fee_vat_percent='23' if market=='IE' else '20',fee_vat_recovery_percent='100')
     return sale,fee
 
 def demo():
     r,c=fixtures(); q=logistics_fixture(c); s,f=financial_fixture(c); u,k=fixtures('UK','FBA_LAUNCH'); z=logistics_fixture(k); t,g=financial_fixture(k); es,ef=financial_fixture(c,'EBAY')
-    cases={name:assess(rows,sale=sale,fee=fee,logistics=quotes,**ctx) for name,rows,ctx,quotes,sale,fee in [('irish_amazon',r,c,q,s,f),('uk_fba',u,k,z,t,g),('irish_ebay',r,c,q,es,dict(ef,fixed='0.30')),('missing_fee',r,c,q,s,None),('unknown_vat',r,c,q,dict(s,vat_status='UNKNOWN',output_vat_percent=None),f),('low_price',r,c,q,dict(s,gross_item='2'),f),('nonregistered',r,c,q,dict(s,vat_status='NOT_REGISTERED',output_vat_percent=None),dict(f,fee_vat_recovery_percent='0'))]}
+    cases={name:assess(rows,sale=sale,fee=fee,logistics=quotes,**ctx) for name,rows,ctx,quotes,sale,fee in [('irish_amazon',r,c,q,s,f),('uk_fba',u,k,z,t,g),('irish_ebay',r,c,q,es,ef),('missing_fee',r,c,q,s,None),('unknown_vat',r,c,q,dict(s,vat_status='UNKNOWN',output_vat_percent=None),f),('low_price',r,c,q,dict(s,gross_item='2'),f),('nonregistered',r,c,q,dict(s,vat_status='NOT_REGISTERED',output_vat_percent=None),dict(f,fee_vat_recovery_percent='0'))]}
     return dict(phase='3.4A',mode='SYNTHETIC_OFFLINE_ONLY',cases=cases,**SAFETY)
 
 if __name__=='__main__': print(json.dumps(demo(),indent=2,allow_nan=False))

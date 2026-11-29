@@ -43,3 +43,14 @@ def test_demo():
     d=demo(); assert len(d['cases'])==7; assert all(r[k]==v for c in d['cases'].values() for r in c['rows'] for k,v in SAFETY.items()); assert not any(r['decision']=='Synthetic partial candidate' for r in d['cases']['uk_fba']['rows'])
 def test_ebay():
     x=row(demo()['cases']['irish_ebay']); assert x['fee_net']=='4.05' and x['marketplace']=='EBAY'
+
+def test_shared_ebay_fee_fixture(inputs):
+    r,c,_,_,q=inputs
+    s,f=financial_fixture(c,'EBAY')
+    assert f['fixed']=='0.30'
+    assert financial_fixture(c,'AMAZON')[1]['fixed']=='0'
+    result=assess(r,sale=s,fee=f,logistics=q,**c)
+    assert result==demo()['cases']['irish_ebay']
+    assert row(result)['fee_cash']=='4.98'
+    assert row(result)['fee_net']=='4.05'
+    assert row(result)['partial_contribution']=='12.83'

@@ -69,3 +69,12 @@ def test_demo():
     assert all(r[k]==v for c in d['cases'].values() for r in c['rows'] for k,v in SAFETY.items())
     assert all(r['method']=='FBM' for r in d['cases']['irish_ebay']['rows'])
     assert not any(r['decision']=='Synthetic fulfilment candidate' for r in d['cases']['uk_fba']['rows'])
+
+def test_shared_ebay_fee_propagates():
+    from phase34a_revenue import demo as revenue_demo
+    a={r['supplier_ref']:r for r in revenue_demo()['cases']['irish_ebay']['rows']}
+    b=demo()['cases']['irish_ebay']['rows']
+    assert len(b)==len(a)==6
+    for r in b:
+        assert r['fee_net']==a[r['supplier_ref']]['fee_net']=='4.05'
+        assert r['partial_contribution']==a[r['supplier_ref']]['partial_contribution']
