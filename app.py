@@ -125,6 +125,10 @@ if page == 'Overview':
     with st.expander('Phase 4.2 — Operational reporting preview', expanded=False):
         render_operations(st)
 
+    from phase42_permanent import render as render_permanent
+    with st.expander('Phase 4.2 — Stored operational reports', expanded=False):
+        render_permanent(st)
+
     st.subheader('Automated commercial assessment — latest Neon evidence')
     st.caption('Automatically loads stored evidence when Overview opens. No CSV upload, manual price entry, provider call, or database write. This is not a verified Amazon opportunity feed.')
     if database_configured():
