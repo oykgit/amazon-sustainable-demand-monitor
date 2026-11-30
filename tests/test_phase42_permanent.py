@@ -85,3 +85,30 @@ def test_pg(data):
             with connect_local() as other:
                 with other.transaction():assert not p.persist(other,data,NOW)['new_snapshot'];assert len(p.latest(other)['tasks'])==9
         finally:c.execute('DROP SCHEMA phase42_operational CASCADE')
+
+
+def test_mapping_rows_end_to_end(tmp_path,data):
+    from phase40f_postgres import Row
+    path=tmp_path/'mapping.db'
+    def factory(cursor, values):
+        return Row(zip([col[0] for col in cursor.description],values))
+    @contextmanager
+    def transaction(role):
+        c=sqlite3.connect(path);c.row_factory=factory
+        try:
+            c.execute('BEGIN IMMEDIATE');yield Adapter(c);c.commit()
+        except BaseException:c.rollback();raise
+        finally:c.close()
+    with transaction('ingestion') as c:
+        for statement in p.DDL:c.execute(statement)
+        assert p.persist(c,data,NOW)['new_snapshot']
+    with transaction('ingestion') as c:
+        assert not p.persist(c,data,NOW)['new_snapshot']
+        assert p.latest(c)['recommendations']==data
+        assert len(p.latest(c)['tasks'])==9
+        assert p.persist(c,data,NOW+timedelta(days=30))['synthetic_checks']==5
+        assert p.aggregate(c,'2026-11-30','2026-12-01')['decision_occurrences']=={'Rejected':9}
+    assert p.deliver_one(transaction,ENV,lambda *a,**k:{'accepted':True,'message_id':'mapping-test'})=='ACCEPTED'
+    with transaction('reader') as c:
+        assert any(row[2]=='ACCEPTED' for row in p.latest(c)['outbox'])
+        assert sum(row[3] for row in p.latest(c)['tasks'])==5

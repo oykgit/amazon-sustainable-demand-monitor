@@ -5,6 +5,7 @@ import os, json, re
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from collections import Counter
+from collections.abc import Mapping
 from uuid import uuid4
 from phase42_operations import validate, report, digest, queue_rows, identity, INTERVALS, stamp
 from secure_database import database_transaction
@@ -50,8 +51,12 @@ def pg_transaction(role,env):
 
 def query(c,sql,args=()): return c.execute(sql,args)
 
+def row_values(row):
+    # Both psycopg mapping rows and positional SQLite rows preserve SELECT order.
+    return tuple(row.values()) if isinstance(row, Mapping) else tuple(row)
+
 def unpack(row):
-    day,fp,raw=row; r=json.loads(raw); validate(r)
+    day,fp,raw=row_values(row); r=json.loads(raw); validate(r)
     if digest(r)!=fp: raise ValueError('SNAPSHOT_INTEGRITY')
     return day,r
 
@@ -67,10 +72,11 @@ def aggregate(c,start,end):
 
 def persist(c,r,now):
     validate(r);stamp(now);day=now.date().isoformat(); fp=digest(r)
-    last=query(c,'SELECT MAX(day) FROM phase42_operational.snapshots').fetchone()[0]
+    last=query(c,'SELECT MAX(day) FROM phase42_operational.snapshots').fetchone()
+    last=row_values(last)[0]
     if last and last>day: raise ValueError('CLOCK_REGRESSION')
     old=query(c,'SELECT fingerprint FROM phase42_operational.snapshots WHERE day=%s',(day,)).fetchone()
-    if old and old[0]!=fp: raise ValueError('DAILY_SNAPSHOT_CONFLICT')
+    if old and row_values(old)[0]!=fp: raise ValueError('DAILY_SNAPSHOT_CONFLICT')
     query(c,'INSERT INTO phase42_operational.snapshots VALUES (%s,%s,%s) ON CONFLICT(day) DO NOTHING',(day,fp,json.dumps(r,sort_keys=True,allow_nan=False)))
     for row in queue_rows(r):
         k,*_=identity(row); p='REJECTED' if row['status']=='REJECTED' else 'REVIEW'
@@ -78,7 +84,8 @@ def persist(c,r,now):
     # Five synthetic review checks per day, once per day; no provider refresh.
     checked=0
     if not old:
-        for k,p in query(c,'SELECT id,priority FROM phase42_operational.tasks WHERE due <= %s ORDER BY due,id LIMIT 5',(day,)).fetchall():
+        for row in query(c,'SELECT id,priority FROM phase42_operational.tasks WHERE due <= %s ORDER BY due,id LIMIT 5',(day,)).fetchall():
+            k,p=row_values(row)
             query(c,'UPDATE phase42_operational.tasks SET due=%s,checks=checks+1 WHERE id=%s',((now.date()+timedelta(days=INTERVALS[p])).isoformat(),k));checked+=1
     prefix='SYNTHETIC OFFLINE ONLY. No verified opportunities, no purchasing, no live provider refresh.\n'
     enqueue(c,'daily',day,prefix+json.dumps({'day':day,'decisions':r['counts']},sort_keys=True))
@@ -95,7 +102,7 @@ def deliver_one(tx,env,sender=send_report):
     with tx('ingestion') as c:
         row=query(c,"SELECT id,subject,body FROM phase42_operational.outbox WHERE state='PENDING' ORDER BY period,id LIMIT 1").fetchone()
         if not row:return 'EMPTY'
-        ident,subject,body=row
+        ident,subject,body=row_values(row)
         if not body.startswith('SYNTHETIC OFFLINE ONLY.'):raise ValueError('UNSAFE_EMAIL')
         result=query(c,"UPDATE phase42_operational.outbox SET state='CLAIMED',token=%s WHERE id=%s AND state='PENDING'",(token,ident))
         if result.rowcount!=1:raise RuntimeError('CLAIM_CONFLICT')
@@ -115,7 +122,7 @@ def latest(c):
     row=query(c,'SELECT day,fingerprint,payload FROM phase42_operational.snapshots ORDER BY day DESC LIMIT 1').fetchone()
     if not row:return None
     day,r=unpack(row)
-    return {'day':day,'recommendations':r,'tasks':query(c,'SELECT id,due,priority,checks FROM phase42_operational.tasks ORDER BY id').fetchall(),'outbox':query(c,'SELECT kind,period,state FROM phase42_operational.outbox ORDER BY kind,period').fetchall()}
+    return {'day':day,'recommendations':r,'tasks':[row_values(x) for x in query(c,'SELECT id,due,priority,checks FROM phase42_operational.tasks ORDER BY id').fetchall()],'outbox':[row_values(x) for x in query(c,'SELECT kind,period,state FROM phase42_operational.outbox ORDER BY kind,period').fetchall()]}
 
 def run(env=None):
     env=os.environ if env is None else env
