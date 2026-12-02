@@ -15,11 +15,8 @@ jobs:
     timeout-minutes: 10
     env:
       PHASE42_STORAGE_ENABLED: ${{ vars.PHASE42_STORAGE_ENABLED }}
-      PHASE42_EMAIL_ENABLED: ${{ vars.PHASE42_EMAIL_ENABLED }}
+      PHASE42_EMAIL_ENABLED: 'false'
       DATABASE_INGESTION_URL: ${{ secrets.DATABASE_INGESTION_URL }}
-      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
-      BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
-      REPORT_RECIPIENT_EMAIL: ${{ vars.REPORT_RECIPIENT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,3 +24,9 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
       - run: python phase42_permanent.py
+      - name: Trigger Render delivery
+        if: vars.PHASE42_RENDER_DELIVERY_ENABLED == 'true'
+        env:
+          PHASE42_RENDER_URL: ${{ vars.PHASE42_RENDER_URL }}
+          PHASE42_RENDER_TOKEN: ${{ secrets.PHASE42_RENDER_TOKEN }}
+        run: python phase42_render_trigger.py deliver
