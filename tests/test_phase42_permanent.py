@@ -112,3 +112,51 @@ def test_mapping_rows_end_to_end(tmp_path,data):
     with transaction('reader') as c:
         assert any(row[2]=='ACCEPTED' for row in p.latest(c)['outbox'])
         assert sum(row[3] for row in p.latest(c)['tasks'])==5
+
+
+def test_recovery_daily_budget(tx,data):
+    day=NOW.date().isoformat()
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW)['synthetic_checks']==0
+        ids=[r[0] for r in c.execute('SELECT id FROM tasks ORDER BY id').fetchall()]
+        for k in ids[:2]:c.execute('UPDATE tasks SET due=? WHERE id=?',(day,k))
+    with tx('ingestion') as c:
+        r=p.persist(c,data,NOW);assert not r['new_snapshot'] and r['synthetic_checks']==2
+        for k in ids[2:]:c.execute('UPDATE tasks SET due=? WHERE id=?',(day,k))
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW)['synthetic_checks']==3
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW)['synthetic_checks']==0
+        assert c.execute('SELECT used FROM daily_check_budget WHERE day=?',(day,)).fetchone()[0]==5
+        assert sum(r[3] for r in p.latest(c)['tasks'])==5
+        assert len(p.latest(c)['outbox'])==2
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW+timedelta(days=1))['synthetic_checks']==4
+        assert sum(r[3] for r in p.latest(c)['tasks'])==9
+
+
+def test_legacy_snapshot_fail_closed(tx,data):
+    day=NOW.date().isoformat()
+    with tx('ingestion') as c:
+        p.persist(c,data,NOW)
+        c.execute('DELETE FROM daily_check_budget')
+        c.execute('UPDATE tasks SET due=?',(day,))
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW)['synthetic_checks']==0
+        assert c.execute('SELECT used FROM daily_check_budget').fetchone()[0]==5
+    with tx('ingestion') as c:
+        assert p.persist(c,data,NOW+timedelta(days=1))['synthetic_checks']==5
+
+
+def test_recovery_budget_rollback(tx,data):
+    with tx('ingestion') as c:
+        p.persist(c,data,NOW)
+        c.execute('UPDATE tasks SET due=?',(NOW.date().isoformat(),))
+    with pytest.raises(RuntimeError):
+        with tx('ingestion') as c:
+            assert p.persist(c,data,NOW)['synthetic_checks']==5
+            raise RuntimeError('rollback')
+    with tx('ingestion') as c:
+        assert c.execute('SELECT used FROM daily_check_budget').fetchone()[0]==0
+        assert sum(r[3] for r in p.latest(c)['tasks'])==0
+        assert p.persist(c,data,NOW)['synthetic_checks']==5

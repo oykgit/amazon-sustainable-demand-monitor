@@ -13,7 +13,8 @@ from brevo_reporting import send_report, configuration_status
 
 SCHEMA='phase42_operational'
 RECIPIENT='smartproductmonitor@gmail.com'
-DDL=("CREATE TABLE IF NOT EXISTS phase42_operational.snapshots (day TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, payload TEXT NOT NULL)",
+DDL=("CREATE TABLE IF NOT EXISTS phase42_operational.daily_check_budget (day TEXT PRIMARY KEY, used INTEGER NOT NULL CHECK(used BETWEEN 0 AND 5))",
+     "CREATE TABLE IF NOT EXISTS phase42_operational.snapshots (day TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, payload TEXT NOT NULL)",
      "CREATE TABLE IF NOT EXISTS phase42_operational.tasks (id TEXT PRIMARY KEY, due TEXT NOT NULL, priority TEXT NOT NULL, checks INTEGER NOT NULL DEFAULT 0)",
      "CREATE TABLE IF NOT EXISTS phase42_operational.outbox (id TEXT PRIMARY KEY, kind TEXT NOT NULL, period TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('PENDING','CLAIMED','ACCEPTED','UNCONFIRMED')), token TEXT, message_id TEXT)")
 
@@ -29,6 +30,7 @@ def migrate(env=None):
     roles={r:v['user'] for r,v in params.items()}
     if len(set(roles.values()))!=3: raise ValueError('DISTINCT_ROLES_REQUIRED')
     with database_transaction('administrator',environ=env) as c:
+        c.execute('SELECT pg_advisory_xact_lock(420042)')
         c.execute('CREATE SCHEMA IF NOT EXISTS phase42_operational')
         c.execute('REVOKE ALL ON SCHEMA phase42_operational FROM PUBLIC')
         for statement in DDL: c.execute(statement)
@@ -40,7 +42,7 @@ def migrate(env=None):
             c.execute(sql.SQL('GRANT SELECT ON ALL TABLES IN SCHEMA phase42_operational TO {}').format(ident))
             if r=='ingestion':
                 c.execute(sql.SQL('GRANT INSERT ON ALL TABLES IN SCHEMA phase42_operational TO {}').format(ident))
-                c.execute(sql.SQL('GRANT UPDATE ON phase42_operational.tasks, phase42_operational.outbox TO {}').format(ident))
+                c.execute(sql.SQL('GRANT UPDATE ON phase42_operational.tasks, phase42_operational.outbox, phase42_operational.daily_check_budget TO {}').format(ident))
     return {'migration':'COMMITTED'}
 
 @contextmanager
@@ -81,12 +83,16 @@ def persist(c,r,now):
     for row in queue_rows(r):
         k,*_=identity(row); p='REJECTED' if row['status']=='REJECTED' else 'REVIEW'
         query(c,'INSERT INTO phase42_operational.tasks(id,due,priority) VALUES (%s,%s,%s) ON CONFLICT(id) DO NOTHING',(k,(now.date()+timedelta(days=INTERVALS[p])).isoformat(),p))
-    # Five synthetic review checks per day, once per day; no provider refresh.
+    # Persistent UTC daily allowance, protected by the same transaction lock.
+    # Legacy snapshots lack accounting: conservatively reserve all five checks.
+    query(c,'INSERT INTO phase42_operational.daily_check_budget(day,used) VALUES (%s,%s) ON CONFLICT(day) DO NOTHING',(day,5 if old else 0))
+    used=row_values(query(c,'SELECT used FROM phase42_operational.daily_check_budget WHERE day=%s',(day,)).fetchone())[0]
     checked=0
-    if not old:
-        for row in query(c,'SELECT id,priority FROM phase42_operational.tasks WHERE due <= %s ORDER BY due,id LIMIT 5',(day,)).fetchall():
-            k,p=row_values(row)
-            query(c,'UPDATE phase42_operational.tasks SET due=%s,checks=checks+1 WHERE id=%s',((now.date()+timedelta(days=INTERVALS[p])).isoformat(),k));checked+=1
+    for row in query(c,'SELECT id,priority FROM phase42_operational.tasks WHERE due <= %s ORDER BY due,id LIMIT %s',(day,5-used)).fetchall():
+        k,p=row_values(row)
+        query(c,'UPDATE phase42_operational.tasks SET due=%s,checks=checks+1 WHERE id=%s',((now.date()+timedelta(days=INTERVALS[p])).isoformat(),k));checked+=1
+    if checked:
+        query(c,'UPDATE phase42_operational.daily_check_budget SET used=used+%s WHERE day=%s',(checked,day))
     prefix='SYNTHETIC OFFLINE ONLY. No verified opportunities, no purchasing, no live provider refresh.\n'
     enqueue(c,'daily',day,prefix+json.dumps({'day':day,'decisions':r['counts']},sort_keys=True))
     enqueue(c,'system',digest(r['remaining_gates']),prefix+json.dumps(r['remaining_gates']))
