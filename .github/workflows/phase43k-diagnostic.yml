@@ -2,6 +2,12 @@ name: Phase 4.3K - Unattended Operation and Recovery
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/phase43k-diagnostic.yml'
+
 
 permissions:
   contents: read
