@@ -1,0 +1,17 @@
+name: Phase 4.3K Diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase43k-diagnostic.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow registration
+        run: echo "Phase 4.3K workflow successfully registered"
