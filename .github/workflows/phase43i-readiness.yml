@@ -1,0 +1,64 @@
+name: Phase 4.3I - Staged operational readiness
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: phase43i-readiness
+  cancel-in-progress: false
+jobs:
+  offline-readiness:
+    if: github.event_name == 'workflow_dispatch' || vars.PHASE43I_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      PHASE42_STORAGE_ENABLED: 'false'
+      PHASE42_MIGRATION_ENABLED: 'false'
+      PHASE42_EMAIL_ENABLED: 'false'
+      PHASE42_RENDER_DELIVERY_ENABLED: 'false'
+      PHASE43H_REPORTING_ENABLED: 'false'
+      PHASE40F_LOCAL_PG: '0'
+      KEEPA_API_KEY: ''
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+      PHASE42_RENDER_TOKEN: ''
+      PHASE42_RENDER_URL: ''
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Check safety configuration
+        run: python phase43i_readiness.py --check-env
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest
+      - name: Targeted regression and readiness evidence
+        run: |
+          set +e
+          python -m pytest -q tests/test_phase43h_operations.py tests/test_phase43i_readiness.py --junitxml=phase43i-tests.xml
+          rc=$?
+          set -e
+          python phase43i_readiness.py --exit-code "$rc" --minimum 78
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: phase43i-readiness-evidence
+          path: |
+            phase43i-tests.xml
+            phase43i-readiness-report.json
+          if-no-files-found: warn
+          retention-days: 7
