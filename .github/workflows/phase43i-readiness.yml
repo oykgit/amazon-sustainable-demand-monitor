@@ -51,7 +51,7 @@ jobs:
           python -m pytest -q tests/test_phase43h_operations.py tests/test_phase43i_readiness.py --junitxml=phase43i-tests.xml
           rc=$?
           set -e
-          python phase43i_readiness.py --exit-code "$rc" --minimum 78
+          python phase43i_readiness.py --exit-code "$rc" --minimum 84
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v6
