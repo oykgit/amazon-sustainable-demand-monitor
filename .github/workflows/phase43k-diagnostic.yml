@@ -1,17 +1,73 @@
-name: Phase 4.3K Diagnostic
+name: Phase 4.3K - Unattended Operation and Recovery
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/phase43k-diagnostic.yml'
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: phase43k-read-only-observer
+  cancel-in-progress: false
 
 jobs:
-  diagnostic:
+  observe:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      PHASE42_STORAGE_ENABLED: 'false'
+      PHASE42_MIGRATION_ENABLED: 'false'
+      PHASE42_EMAIL_ENABLED: 'false'
+      PHASE42_RENDER_DELIVERY_ENABLED: 'false'
+      PHASE43H_REPORTING_ENABLED: 'false'
+      PHASE40F_LOCAL_PG: '1'
+      KEEPA_API_KEY: ''
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+      PHASE42_RENDER_TOKEN: ''
+      PHASE42_RENDER_URL: ''
+
     steps:
-      - name: Confirm workflow registration
-        run: echo "Phase 4.3K workflow successfully registered"
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Check offline safety
+        run: python phase43i_readiness.py --check-env
+
+      - name: Install observer test dependency
+        run: python -m pip install pytest
+
+      - name: Validate observer and simulated recovery
+        run: |
+          python -m pytest -q tests/test_phase43k_observer.py --junitxml=phase43k-tests.xml
+
+      - name: Observe scheduled execution evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OBSERVER_START: ${{ vars.PHASE43K_START_DATE || '2026-12-12' }}
+        run: python phase43k_observer.py --start "$OBSERVER_START"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: phase43k-observation-evidence
+          path: |
+            phase43k-tests.xml
+            phase43k-observation-report.json
+          if-no-files-found: warn
+          retention-days: 7
