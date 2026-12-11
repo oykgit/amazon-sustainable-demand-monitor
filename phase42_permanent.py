@@ -72,7 +72,7 @@ def aggregate(c,start,end):
         day,r=unpack(row); days.append(day);counts.update(r['counts'])
     return {'days':days,'decision_occurrences':dict(counts),'missing_days':(datetime.fromisoformat(end)-datetime.fromisoformat(start)).days-len(days)}
 
-def persist(c,r,now):
+def persist(c,r,now,*,enhanced=False):
     validate(r);stamp(now);day=now.date().isoformat(); fp=digest(r)
     last=query(c,'SELECT MAX(day) FROM phase42_operational.snapshots').fetchone()
     last=row_values(last)[0]
@@ -94,11 +94,17 @@ def persist(c,r,now):
     if checked:
         query(c,'UPDATE phase42_operational.daily_check_budget SET used=used+%s WHERE day=%s',(checked,day))
     prefix='SYNTHETIC OFFLINE ONLY. No verified opportunities, no purchasing, no live provider refresh.\n'
-    enqueue(c,'daily',day,prefix+json.dumps({'day':day,'decisions':r['counts']},sort_keys=True))
-    enqueue(c,'system',digest(r['remaining_gates']),prefix+json.dumps(r['remaining_gates']))
+    if enhanced:
+        from phase43h_operations import operational_health, format_report
+        health=operational_health(c,day)
+        body=lambda kind,period,payload:format_report(kind,period,payload,health)
+    else:
+        body=lambda kind,period,payload:prefix+json.dumps(payload,sort_keys=kind!='system')
+    enqueue(c,'daily',day,body('daily',day,{'day':day,'decisions':r['counts']}))
+    enqueue(c,'system',digest(r['remaining_gates']),body('system',digest(r['remaining_gates']),r['remaining_gates']))
     monday=now.date()-timedelta(days=now.weekday()); start=(monday-timedelta(days=7)).isoformat(); end=monday.isoformat()
     weekly=aggregate(c,start,end)
-    if weekly['days']:enqueue(c,'weekly',start,prefix+json.dumps(weekly,sort_keys=True))
+    if weekly['days']:enqueue(c,'weekly',start,body('weekly',start,weekly))
     return {'day':day,'new_snapshot':not bool(old),'synthetic_checks':checked,'weekly':weekly}
 
 def deliver_one(tx,env,sender=send_report):
@@ -134,7 +140,7 @@ def run(env=None):
     env=os.environ if env is None else env
     if not enabled(env,'PHASE42_STORAGE_ENABLED'):return {'status':'DISABLED'}
     tx=lambda role:pg_transaction(role,env)
-    with tx('ingestion') as c: result=persist(c,report(),datetime.now(timezone.utc).replace(microsecond=0))
+    with tx('ingestion') as c: result=persist(c,report(),datetime.now(timezone.utc).replace(microsecond=0),enhanced=enabled(env,'PHASE43H_REPORTING_ENABLED'))
     result['email']=[deliver_one(tx,env) for _ in range(3)] if enabled(env,'PHASE42_EMAIL_ENABLED') else ['DISABLED']
     return result
 
@@ -147,6 +153,14 @@ def render(st):
         st.caption('Stored synthetic snapshot: '+data['day']+' UTC. Not live marketplace evidence.')
         st.write(data['recommendations']['counts']);st.dataframe([dict(kind=k,period=p,state=s) for k,p,s in data['outbox']]);st.dataframe([dict(id=i,due=d,priority=p,checks=n) for i,d,p,n in data['tasks']])
     except Exception:st.warning('Permanent reporting unavailable. Check reader configuration and migration.')
+    try:
+        from phase43h_operations import operational_health
+        with pg_transaction('reader',os.environ) as c: health=operational_health(c,datetime.now(timezone.utc).date().isoformat())
+        st.caption('Phase 4.3H — Read-only operational health (UTC; synthetic research)')
+        st.write(health)
+        if health['missing_completed_days']: st.warning('Missing observation dates; no historical backfill.')
+        if health['reconciliation_required']: st.warning('Uncertain email records require reconciliation; no automatic resend.')
+    except Exception:st.warning('Operational health unavailable; existing reporting is unchanged.')
 
 if __name__=='__main__':
     import sys
