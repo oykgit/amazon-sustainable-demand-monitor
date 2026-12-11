@@ -2,12 +2,13 @@ name: Phase 4.3K - Unattended Operation and Recovery
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '43 10 * * *'
   push:
     branches:
       - main
     paths:
       - '.github/workflows/phase43k-diagnostic.yml'
-
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ concurrency:
 
 jobs:
   observe:
+    if: github.event_name != 'schedule' || vars.PHASE43J_SCHEDULE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
