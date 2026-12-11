@@ -1,4 +1,4 @@
-name: Phase 4.3K Unattended Operation and Recovery Tests
+name: Phase 4.3K - Unattended operation observer
 on:
   workflow_dispatch:
   schedule:
