@@ -1,0 +1,84 @@
+name: Phase 4.3J - Full regression and offline scheduler
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: phase43j-offline-regression
+  cancel-in-progress: false
+jobs:
+  regression:
+    if: github.event_name == 'workflow_dispatch' || vars.PHASE43J_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      PHASE42_STORAGE_ENABLED: 'false'
+      PHASE42_MIGRATION_ENABLED: 'false'
+      PHASE42_EMAIL_ENABLED: 'false'
+      PHASE42_RENDER_DELIVERY_ENABLED: 'false'
+      PHASE43H_REPORTING_ENABLED: 'false'
+      PHASE40F_LOCAL_PG: '1'
+      KEEPA_API_KEY: ''
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      EBAY_CLIENT_ID: ''
+      EBAY_CLIENT_SECRET: ''
+      BREVO_API_KEY: ''
+      AUTHORIZED_FEED_URL: ''
+      PHASE42_RENDER_TOKEN: ''
+      PHASE42_RENDER_URL: ''
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Check offline safety
+        run: python phase43i_readiness.py --check-env
+      - name: Check durable workflow history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python phase43j_control.py claim
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest PyYAML psycopg2-binary
+          python -c "import psycopg2; print(psycopg2.__version__)"
+      - name: Start isolated PostgreSQL using Phase 4.3H configuration
+        run: python phase43j_control.py postgres
+      - name: Regression and evidence
+        run: |
+          set +e
+          if [ "$GITHUB_EVENT_NAME" = 'schedule' ]; then
+            python -m pytest -q tests/test_phase43h_operations.py tests/test_phase43i_readiness.py tests/test_phase43j_control.py --junitxml=phase43j-tests.xml 2>&1 | tee phase43j-pytest.log
+            rc=${PIPESTATUS[0]}
+            minimum=104
+          else
+            python -m pytest -q --junitxml=phase43j-tests.xml 2>&1 | tee phase43j-pytest.log
+            rc=${PIPESTATUS[0]}
+            minimum=2562
+          fi
+          set -e
+          python phase43j_control.py report --exit-code "$rc" --minimum "$minimum" --summary phase43j-pytest.log
+      - name: Remove temporary PostgreSQL
+        if: always()
+        run: docker rm -f phase43j-pg || true
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: phase43j-regression-evidence
+          path: |
+            phase43j-claim.json
+            phase43j-tests.xml
+            phase43j-pytest.log
+            phase43j-readiness-report.json
+          if-no-files-found: warn
+          retention-days: 7
