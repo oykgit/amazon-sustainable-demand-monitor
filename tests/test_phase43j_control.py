@@ -25,3 +25,27 @@ def test_pg_config(tmp_path):
     assert pg_config(p)==('postgres:16',{'POSTGRES_USER':'test','POSTGRES_PASSWORD':'local_test_only','POSTGRES_DB':'test'},'5432:5432')
     p.write_text('jobs: {}');
     with pytest.raises(ValueError): pg_config(p)
+
+
+def test_subtest_reconciliation(tmp_path):
+    p=tmp_path/'r.xml'
+    p.write_text('<testsuite tests="3" failures="0" errors="0" skipped="0"><testcase classname="tests.test_phase43h_operations" name="test_pg_enhanced"/></testsuite>')
+    env={k:'false' for k in FLAGS}; env['PHASE40F_LOCAL_PG']='1'
+    assert evaluate(p,env,0,1)['status']=='BLOCKED'
+    assert evaluate(p,env,0,1,'1 passed, 2 subtests passed in 1s')['status']=='PASS'
+    assert evaluate(p,env,0,1,'1 passed, 3 subtests passed in 1s')['status']=='BLOCKED'
+
+
+def test_legacy_skip_exact_match(tmp_path):
+    import xml.etree.ElementTree as ET
+    from phase43j_control import LEGACY_SKIPS
+    key,reason=next(iter(LEGACY_SKIPS.items()))
+    root=ET.Element('testsuite',tests='2',failures='0',errors='0',skipped='1')
+    ET.SubElement(root,'testcase',classname='tests.test_phase43h_operations',name='test_pg_enhanced')
+    c=ET.SubElement(root,'testcase',classname=key[0],name=key[1]); skip=ET.SubElement(c,'skipped',message=reason)
+    p=tmp_path/'r.xml'; ET.ElementTree(root).write(p)
+    env={k:'false' for k in FLAGS}; env.update(PHASE40F_LOCAL_PG='1',GITHUB_EVENT_NAME='workflow_dispatch')
+    r=evaluate(p,env,0,1); assert r['status']=='PASS' and r['legacy_postgres_validation_deferred']
+    assert evaluate(p,dict(env,GITHUB_EVENT_NAME='schedule'),0,1)['status']=='BLOCKED'
+    skip.set('message','different'); ET.ElementTree(root).write(p)
+    assert evaluate(p,env,0,1)['status']=='BLOCKED'
