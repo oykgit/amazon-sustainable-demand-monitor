@@ -23,3 +23,27 @@ def test_missing(tmp_path,safe): assert report(tmp_path/'missing',safe,0,49)['st
 
 def test_missing_flag(safe):
     del safe[FLAGS[0]]; assert check_environment(safe)
+
+
+@pytest.mark.parametrize('pg,classname,name,expected', [
+    ('0','tests.test_phase43h_operations','test_pg_enhanced','PASS'),
+    ('1','tests.test_phase43h_operations','test_pg_enhanced','BLOCKED'),
+    ('0','tests.test_phase43h_operations','test_other','BLOCKED'),
+    ('0','tests.test_phase43i_readiness','test_pg_enhanced','BLOCKED'),
+    ('','tests.test_phase43h_operations','test_pg_enhanced','BLOCKED'),
+])
+def test_scoped_skip(tmp_path,safe,pg,classname,name,expected):
+    safe['PHASE40F_LOCAL_PG']=pg
+    p=tmp_path/'tests.xml'
+    p.write_text(f'<testsuite tests="79" failures="0" errors="0" skipped="1"><testcase classname="{classname}" name="{name}"><skipped/></testcase></testsuite>')
+    r=report(p,safe,0,78)
+    assert r['status']==expected
+    assert r['postgres_validation_deferred']==(expected=='PASS')
+    assert not r['production_ready']
+
+def test_duplicate_skip(tmp_path,safe):
+    safe['PHASE40F_LOCAL_PG']='0'
+    p=tmp_path/'tests.xml'
+    case='<testcase classname="tests.test_phase43h_operations" name="test_pg_enhanced"><skipped/></testcase>'
+    p.write_text('<testsuite tests="80" failures="0" errors="0" skipped="2">'+case*2+'</testsuite>')
+    assert report(p,safe,0,78)['status']=='BLOCKED'
