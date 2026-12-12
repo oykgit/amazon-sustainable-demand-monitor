@@ -1,0 +1,24 @@
+name: Phase 4.3K Schedule Diagnostic
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    paths:
+      - '.github/workflows/phase43k-schedule-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Confirm automatic scheduling
+        run: |
+          echo "GitHub scheduler diagnostic"
+          echo "Trigger: $GITHUB_EVENT_NAME"
+          date -u
