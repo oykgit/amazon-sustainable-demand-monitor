@@ -1,0 +1,47 @@
+name: Phase 4.3K - Controlled External Dispatch Test
+
+run-name: "Cloudflare dispatch test - ${{ inputs.execution_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      execution_id:
+        description: "Unique scheduler execution identifier"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: phase43k-controlled-dispatch-test
+  cancel-in-progress: false
+
+jobs:
+  dispatch-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: Verify execution evidence
+        env:
+          EXECUTION_ID: ${{ inputs.execution_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          ACTOR: ${{ github.actor }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$EVENT_NAME" = "workflow_dispatch"
+          test "$RUN_ATTEMPT" = "1"
+          [[ "$EXECUTION_ID" =~ ^[a-zA-Z0-9-]+$ ]]
+
+          echo "PHASE=4.3K.2D"
+          echo "EXECUTION_ID=$EXECUTION_ID"
+          echo "EVENT_NAME=$EVENT_NAME"
+          echo "RUN_ID=$RUN_ID"
+          echo "RUN_ATTEMPT=$RUN_ATTEMPT"
+          echo "ACTOR=$ACTOR"
+          echo "COMMERCIAL_OPERATIONS_ENABLED=false"
+          echo "STATUS=CONTROLLED_DISPATCH_TEST_PASSED"
