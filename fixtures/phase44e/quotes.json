@@ -1,0 +1,305 @@
+{
+  "mode": "SYNTHETIC_OFFLINE_ONLY",
+  "as_of": "2026-12-01",
+  "planning_date": "2026-12-13",
+  "live_authorized": false,
+  "production_ready": false,
+  "purchases_enabled": false,
+  "commercial_reporting_enabled": false,
+  "network_requests": 0,
+  "database_writes": 0,
+  "paid_calls": 0,
+  "quotes": {
+    "SIM-001": [
+      {
+        "quote_id": "Q-A",
+        "supplier": "Simulated supplier Q-A",
+        "strategy": "GENERIC",
+        "evidence_kind": "SIMULATED",
+        "quote_date": "2026-12-10",
+        "valid_until": "2026-12-31",
+        "lead_days": 14,
+        "gates": {
+          "identity_checked": true,
+          "quote_checked": true,
+          "quality_history": true,
+          "product_compliance": true,
+          "ip_clearance": true,
+          "packaging_checked": true,
+          "sample_inspected": true,
+          "unbranded_supply": true
+        },
+        "routes": {
+          "FBA": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3,
+                "amazon_referral": 1.5,
+                "fulfilment": 2,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          },
+          "FBM": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3,
+                "amazon_referral": 1.5,
+                "fulfilment": 3,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          }
+        }
+      },
+      {
+        "quote_id": "Q-B",
+        "supplier": "Simulated supplier Q-B",
+        "strategy": "GENERIC",
+        "evidence_kind": "SIMULATED",
+        "quote_date": "2026-12-10",
+        "valid_until": "2026-12-31",
+        "lead_days": 9,
+        "gates": {
+          "identity_checked": true,
+          "quote_checked": true,
+          "quality_history": true,
+          "product_compliance": true,
+          "ip_clearance": true,
+          "packaging_checked": true,
+          "sample_inspected": true,
+          "unbranded_supply": true
+        },
+        "routes": {
+          "FBA": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 2,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          },
+          "FBM": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 3,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          }
+        }
+      },
+      {
+        "quote_id": "Q-C",
+        "supplier": "Simulated supplier Q-C",
+        "strategy": "GENERIC",
+        "evidence_kind": "SIMULATED",
+        "quote_date": "2026-12-10",
+        "valid_until": "2026-12-31",
+        "lead_days": 7,
+        "gates": {
+          "identity_checked": true,
+          "quote_checked": true,
+          "quality_history": true,
+          "product_compliance": true,
+          "ip_clearance": true,
+          "packaging_checked": true,
+          "sample_inspected": null,
+          "unbranded_supply": true
+        },
+        "routes": {
+          "FBA": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 2.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 2,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          },
+          "FBM": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 2.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 3,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 13,
+              "initial_fixed_cost_eur": 15,
+              "moq": 30
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          }
+        }
+      }
+    ],
+    "SIM-002": [
+      {
+        "quote_id": "Q-D",
+        "supplier": "Simulated supplier Q-D",
+        "strategy": "PRIVATE_LABEL",
+        "evidence_kind": "SIMULATED",
+        "quote_date": "2026-12-10",
+        "valid_until": "2026-12-31",
+        "lead_days": 25,
+        "gates": {
+          "identity_checked": true,
+          "quote_checked": true,
+          "quality_history": true,
+          "product_compliance": true,
+          "ip_clearance": true,
+          "packaging_checked": true,
+          "sample_inspected": true,
+          "manufacturer_capability": true,
+          "branding_rights": true
+        },
+        "routes": {
+          "FBA": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3,
+                "amazon_referral": 1.5,
+                "fulfilment": 2,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 16,
+              "initial_fixed_cost_eur": 105,
+              "moq": 60
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          },
+          "FBM": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3,
+                "amazon_referral": 1.5,
+                "fulfilment": 3,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 16,
+              "initial_fixed_cost_eur": 105,
+              "moq": 60
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          }
+        }
+      },
+      {
+        "quote_id": "Q-E",
+        "supplier": "Simulated supplier Q-E",
+        "strategy": "PRIVATE_LABEL",
+        "evidence_kind": "SIMULATED",
+        "quote_date": "2026-12-10",
+        "valid_until": "2026-12-31",
+        "lead_days": 20,
+        "gates": {
+          "identity_checked": true,
+          "quote_checked": true,
+          "quality_history": true,
+          "product_compliance": true,
+          "ip_clearance": true,
+          "packaging_checked": true,
+          "sample_inspected": true,
+          "manufacturer_capability": true,
+          "branding_rights": true
+        },
+        "routes": {
+          "FBA": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 2,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 16,
+              "initial_fixed_cost_eur": 105,
+              "moq": 60
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          },
+          "FBM": {
+            "economics": {
+              "costs_eur": {
+                "landed_unit_cost": 3.5,
+                "amazon_referral": 1.5,
+                "fulfilment": 3,
+                "storage": 0.2,
+                "advertising": 0.7,
+                "returns_allowance": 0.3,
+                "other_unit_cost": 0.3
+              },
+              "sale_price_net_vat_eur": 16,
+              "initial_fixed_cost_eur": 105,
+              "moq": 60
+            },
+            "sample_cost_eur": 15,
+            "route_feasible": true
+          }
+        }
+      }
+    ]
+  }
+}
