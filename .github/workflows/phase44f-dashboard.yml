@@ -1,0 +1,32 @@
+name: Phase 4.4F - Offline Consolidated Dashboard
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate all dashboard modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase44f-output
+          for phase in a_dashboard b_opportunities c_strategy d_reporting e_launch f_dashboard; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase44f-output/phase44${phase}-tests.log"
+          done
+      - name: Generate consolidated evidence
+        run: python phase44f_dashboard.py --output-dir phase44f-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44f-dashboard-evidence
+          path: phase44f-output/
+          if-no-files-found: error
+          retention-days: 7
