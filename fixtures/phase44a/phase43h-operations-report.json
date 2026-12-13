@@ -1,0 +1,134 @@
+{
+  "phase": "4.3H",
+  "mode": "SYNTHETIC_OFFLINE_ONLY",
+  "fixture_summaries": [
+    {
+      "phase": "4.3A",
+      "counts": {
+        "OFFLINE_ELIGIBLE": 12,
+        "MARKET_DISABLED": 6,
+        "EXCLUDED": 18,
+        "WITHHELD": 18
+      },
+      "remaining_gates": [
+        "CLASSIFICATION_PROVIDER_AND_AUTHENTICATION",
+        "CENTRAL_GATE_INTEGRATION_INTO_ALL_LIVE_PATHS",
+        "MARKET_CONFIG_SOURCE_VERIFICATION",
+        "STRATEGY_COMPARISON",
+        "REGULATORY_VERIFICATION"
+      ]
+    },
+    {
+      "phase": "4.3B",
+      "counts": {
+        "OFFLINE_PREFERENCE": 6,
+        "DEFER": 4,
+        "REJECT": 1
+      },
+      "remaining_gates": [
+        "AUTHENTICATED_CLASSIFICATION_AND_STRATEGY_EVIDENCE",
+        "SUPPLIER_AND_COMPLIANCE_INTEGRATION",
+        "FULL_FINANCIAL_PIPELINE_4.3E",
+        "LIVE_PATH_GATE_INTEGRATION",
+        "COMMERCIAL_AUTHORIZATION"
+      ]
+    },
+    {
+      "phase": "4.3C",
+      "counts": {
+        "OFFLINE_PREFERENCE": 6,
+        "DEFER": 4,
+        "REJECT": 1
+      },
+      "remaining_gates": [
+        "AUTHORIZED_SUPPLIER_DISCOVERY",
+        "AUTHENTICATED_QUOTATIONS",
+        "PHYSICAL_SAMPLE_AND_COMPLIANCE_VERIFICATION",
+        "FULL_FINANCIAL_INTEGRATION",
+        "LIVE_PATH_INTEGRATION"
+      ]
+    },
+    {
+      "phase": "4.3D",
+      "counts": {
+        "OFFLINE_SCREEN_READY": 6,
+        "DEFER": 7,
+        "REJECT": 2
+      },
+      "remaining_gates": [
+        "AUTHORIZED_REVIEW_ACCESS",
+        "AUTHENTICATED_COMPLIANCE_EVIDENCE",
+        "CURRENT_JURISDICTION_AND_PRODUCT_RULES",
+        "SPECIALIST_IP_AND_SAFETY_VERIFICATION",
+        "PHYSICAL_SAMPLE_AND_TESTING",
+        "FINANCIAL_AND_LIVE_PATH_INTEGRATION"
+      ]
+    },
+    {
+      "phase": "4.3E",
+      "counts": {
+        "OFFLINE_FINANCIAL_CANDIDATE": 12
+      },
+      "remaining_gates": [
+        "LIVE_COST_AND_TAX_EVIDENCE",
+        "FULL_PHASE34_SCHEDULE_ADAPTER",
+        "QUANTITY_OPTIMIZATION",
+        "PORTFOLIO_ALLOCATION",
+        "LIVE_PATH_INTEGRATION"
+      ]
+    },
+    {
+      "phase": "4.3F",
+      "counts": {
+        "OFFLINE_LAUNCH_PLAN": 24
+      },
+      "remaining_gates": [
+        "AUTHENTICATED_LOGISTICS_AND_PREP_CENTRE_QUOTES",
+        "REAL_PRODUCT_SAMPLES_AND_COMPLIANCE",
+        "FULL_FINANCIAL_INTEGRATION_AND_PORTFOLIO_LIMITS",
+        "LIVE_LISTING_AND_ADVERTISING_DATA",
+        "OWNER_APPROVAL_AND_LIVE_PATH_INTEGRATION",
+        "JOINT_STRATEGY_ROUTE_OPTIMIZATION"
+      ]
+    },
+    {
+      "phase": "4.3G",
+      "counts": {
+        "OFFLINE_ASSESSED": 12
+      },
+      "remaining_gates": [
+        "AUTHORIZED_SELLER_DATA",
+        "AUTHENTICATED_COST_AND_INVENTORY_EVIDENCE",
+        "ACTUAL_FORECAST_PERIOD_BINDING",
+        "PORTFOLIO_WORKING_CAPITAL",
+        "LIVE_ELIGIBILITY_AND_APPROVAL",
+        "PRICE_ADVERTISING_EXPANSION_EXIT_CALIBRATION"
+      ]
+    }
+  ],
+  "recovery_policy": {
+    "attempts": 3,
+    "delays_seconds": [
+      30,
+      60
+    ],
+    "retry_only": "EXPLICIT_TRANSIENT_PREFLIGHT_FAILURE",
+    "uncertain_claims_reset": false
+  },
+  "commercial_alerts_enabled": false,
+  "history_backfill_enabled": false,
+  "remaining_gates": [
+    "HOSTED_REGRESSION",
+    "STAGED_SCHEDULER_DEPLOYMENT",
+    "UNATTENDED_RECOVERY_OBSERVATION",
+    "LIVE_COMMERCIAL_REPORTING_AND_DASHBOARD_INTEGRATION",
+    "HISTORICAL_UNCONFIRMED_RECONCILIATION"
+  ],
+  "network_requests": 0,
+  "paid_calls": 0,
+  "database_writes": 0,
+  "verified_opportunities": 0,
+  "live_authorized": false,
+  "purchases_enabled": false,
+  "production_ready": false
+}

@@ -1,0 +1,4 @@
+# Phase 4.4A — Offline dashboard foundation
+Add all five files at the listed paths. No existing files should be replaced. Run the new workflow manually once from main. Download its evidence artifact (HTML and JSON). No secrets or cron needed.
+
+The fixture is the actual synthetic Phase 4.3H operations report supplied in phase43h-operations-evidence(1).zip, not live commercial data. The adapter verifies its shape and safety flags, does not verify its authenticity or freshness, and does not infer actual products from fixture counts. The HTML is a standalone preview, not connected to the existing Render dashboard. No network or database code exists in the adapter. GitHub Actions itself uses network for checkout, setup and artifact upload. Future product-level adapters and existing application wiring require the corresponding current source code. Existing scheduler and other workflows are not changed. No live authorization is granted.
