@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from phase43i_readiness import check_environment
+from phase43k_external import (J_WORKFLOW, EXECUTION_INPUT, external_requested,
+                                 claim_external, execution_day)
 
 
 def claim_decision(current, runs):
@@ -85,9 +87,13 @@ def start_pg(path):
 
 LEGACY_SKIPS = {('tests.test_ebay_phase2r_concurrency', 'test_concurrent_success_only_erases_once'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_concurrency', 'test_failed_worker_allows_waiting_worker_to_retry'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_concurrency', 'test_completed_notification_cannot_repeat_erasure'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_concurrency', 'test_rollback_preserves_original_status'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_concurrency', 'test_notification_fingerprint_remains_stable'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_valid_signed_notification_erases_records'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_invalid_signature_prevents_database_writes'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_tampered_body_prevents_database_writes'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_missing_identity_prevents_database_writes'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_wrong_topic_prevents_database_writes'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_duplicate_authenticated_notification'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_authenticated_erasure_failure_rolls_back'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_authenticated_retry_after_failure'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_unapproved_inventory_blocks_processing'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_e2e', 'test_valid_notification_with_no_matching_records'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_erasure', 'test_actual_synthetic_records_deleted'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_erasure', 'test_unrelated_records_remain_untouched'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_erasure', 'test_failure_after_delete_rolls_back_everything'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_erasure', 'test_invalid_result_rolls_back_real_delete'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_erasure', 'test_duplicate_does_not_delete_new_records'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_erasure', 'test_zero_matching_records'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_multistore', 'test_successful_multistore_erasure'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_multistore', 'test_partial_multistore_failure_rolls_back'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_multistore', 'test_retry_after_partial_failure'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_multistore', 'test_connection_loss_rolls_back_deletion'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_multistore', 'test_recovery_after_connection_loss'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_multistore', 'test_duplicate_multistore_notification'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_insert_and_duplicate'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_successful_transaction'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_rollback'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_duplicate_processing'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_missing_notification'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase2r_postgres', 'test_real_postgres_fingerprint_storage'): 'Disposable PostgreSQL test not enabled', ('tests.test_ebay_phase3a_http_postgres', 'test_http_commit_and_duplicate'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase3a_http_postgres', 'test_http_rollback_and_retry'): 'Disposable PostgreSQL tests disabled', ('tests.test_ebay_phase3a_http_postgres', 'test_http_tampering_no_write'): 'Disposable PostgreSQL tests disabled', ('tests.test_phase2t3a_postgres.PostgresTests', 'test_readonly_and_permissions'): 'Disposable CI database only', ('tests.test_phase2u', 'test_secure_database_collection_to_delivery'): 'Disposable CI PostgreSQL required', ('tests.test_phase3e_postgres', 'test_postgres_history_duplicate_rollback'): 'Disposable CI PostgreSQL only'}
 
-def evaluate(path, env, rc, minimum, summary=None):
+def evaluate(path, env, rc, minimum, summary=None, *, external=False):
     blockers = check_environment(env)
     if env.get('PHASE40F_LOCAL_PG') != '1': blockers.append('PHASE40F_LOCAL_PG')
+    if external and env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch':
+        blockers.append('EXTERNAL_EVENT_MISMATCH')
+    if external and minimum != 104:
+        blockers.append('EXTERNAL_MINIMUM_MISMATCH')
     counts = None
     pg_passed = False
     expected_skips = []
@@ -124,7 +130,7 @@ def evaluate(path, env, rc, minimum, summary=None):
             if skip is None: continue
             key = (c.get('classname'),c.get('name'))
             item = {'classname':key[0],'name':key[1],'reason':skip.get('message')}
-            if env.get('GITHUB_EVENT_NAME')=='workflow_dispatch' and key not in seen and LEGACY_SKIPS.get(key) is not None and LEGACY_SKIPS[key]==skip.get('message'):
+            if not external and env.get('GITHUB_EVENT_NAME')=='workflow_dispatch' and key not in seen and LEGACY_SKIPS.get(key) is not None and LEGACY_SKIPS[key]==skip.get('message'):
                 expected_skips.append(item)
             else: unexpected_skips.append(item)
             seen.add(key)
@@ -138,15 +144,35 @@ def evaluate(path, env, rc, minimum, summary=None):
 def main():
     p=argparse.ArgumentParser(); p.add_argument('action',choices=['claim','postgres','report']); p.add_argument('--exit-code',type=int,default=1); p.add_argument('--minimum',type=int,default=2543); p.add_argument('--summary',type=Path); a=p.parse_args()
     if a.action=='claim':
-        try: decision=claim()
-        except Exception: decision='HOLD'
-        Path('phase43j-claim.json').write_text(json.dumps({'decision':decision,'run_id':os.environ.get('GITHUB_RUN_ID')},indent=2))
-        print(decision)
-        return int(decision=='HOLD')
+        evidence = {'decision':'HOLD','run_id':os.environ.get('GITHUB_RUN_ID')}
+        try:
+            if external_requested(os.environ):
+                evidence = claim_external(J_WORKFLOW, os.environ, api)
+            else:
+                evidence['decision'] = claim()
+        except Exception:
+            evidence['reason'] = 'AUTHORIZATION_OR_HISTORY_INVALID'
+        Path('phase43j-claim.json').write_text(json.dumps(evidence,indent=2)+'\n')
+        print(evidence['decision'])
+        return int(evidence['decision']=='HOLD')
     if a.action=='postgres':
         if check_environment(os.environ): return 1
         start_pg('.github/workflows/phase43h-operations.yml'); return 0
-    report=evaluate('phase43j-tests.xml',os.environ,a.exit_code,a.minimum,a.summary.read_text() if a.summary and a.summary.is_file() else None)
+    eid = os.environ.get(EXECUTION_INPUT, '')
+    external = bool(eid)
+    if external:
+        evidence = json.loads(Path('phase43j-claim.json').read_text())
+        day = execution_day(J_WORKFLOW, eid).isoformat()
+        if not (evidence.get('decision') == 'EXTERNAL_SCHEDULED_REGRESSION'
+                and evidence.get('execution_id') == eid
+                and evidence.get('scheduled_date') == day
+                and evidence.get('run_id') == os.environ.get('GITHUB_RUN_ID')
+                and evidence.get('head_sha') == os.environ.get('GITHUB_SHA')):
+            raise ValueError('EXTERNAL_CLAIM_MISMATCH')
+    report=evaluate('phase43j-tests.xml',os.environ,a.exit_code,a.minimum,a.summary.read_text() if a.summary and a.summary.is_file() else None,external=external)
+    if external:
+        report.update(trigger_mode='EXTERNAL_SCHEDULED',execution_id=eid,scheduled_date=day,
+                      persistent_control_scope='Cloudflare D1 claim plus signed receipt and GitHub workflow history; no commercial execution claims')
     Path('phase43j-readiness-report.json').write_text(json.dumps(report,indent=2)+'\n'); print(report['status']); return int(report['status']!='PASS')
 
 if __name__=='__main__': raise SystemExit(main())
