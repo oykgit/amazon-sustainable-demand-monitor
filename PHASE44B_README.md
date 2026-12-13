@@ -1,0 +1,8 @@
+# Phase 4.4B — offline opportunity dashboard
+Add the five files in this archive at their exact paths on main. Existing 4.4A module and fixture are dependencies; do not replace them. The workflow is manual only. No configuration secrets, commercial endpoints, database access or scheduler changes are used.
+
+Run `python -m unittest discover -s tests -p 'test_phase44b_opportunities.py' -v` and `python phase44b_opportunities.py --input fixtures/phase44b/products.json --operations fixtures/phase44a/phase43h-operations-report.json --output-dir phase44b-output`.
+
+All product records are invented and explicitly synthetic. Thresholds are illustrative: at least 10 units per month for 12 complete months, no more than 20 sellers, at least EUR 2 unit profit, 20% ROI, 10% margin and sufficient capital with 20% reserve. ROI is first-batch unit profit divided by all unit costs including allocated setup, not return on invested capital. EUR values are scenario inputs, price net of VAT, costs assumed inclusive of nonrecoverable taxes; no FX, VAT or income-tax calculation. Unknown costs are not zero. The first-batch capital estimate funds all variable costs and setup conservatively. Ranking uses rounded ROI then minimum monthly units, seller count and product ID; it is not a validated risk-adjusted score. No strategy or purchasing recommendation is made. Unknown data is pending; a known disqualifier overrides pending status. Supplier, compliance, provider adapters and Render integration remain later work.
+
+Expected fixture: 7 synthetic cases, 2 qualified, 1 pending, 4 rejected, 0 verified live opportunities. Hosted evidence includes both test logs, JSON and HTML. No live authorization.
