@@ -1,0 +1,34 @@
+name: Phase 5.0A - Live Integration Readiness Audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Run offline regression and readiness tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase50a-output
+          for phase in a_dashboard b_opportunities c_strategy d_reporting e_launch f_dashboard; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase50a-output/phase44${phase}-tests.log"
+          done
+          python -m unittest discover -s tests -p test_phase50a_readiness.py -v 2>&1 | tee phase50a-output/phase50a-tests.log
+      - name: Generate readiness inventory
+        run: python phase50a_readiness.py --output phase50a-output/phase50a-readiness.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: phase50a-readiness-evidence
+          path: phase50a-output/
+          if-no-files-found: error
+          retention-days: 7
