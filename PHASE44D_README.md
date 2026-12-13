@@ -1,0 +1,8 @@
+# Phase 4.4D — Offline reporting and alerts
+Add all five files at the exact paths in this archive. Requires installed 4.4A–C. Run the new manual GitHub workflow; no secrets, schedules or delivery integration required.
+
+The engine rebuilds validated B/C reports from synthetic fixtures, prepares daily and ISO-week snapshot summaries, opportunity review previews, evidence gaps, rejection notices and simulated/unverified health warnings. Weekly summaries contain one snapshot, not historical trends. Missing real sales and profits remain null. No emails are sent.
+
+Notification identities are deterministic: daily/weekly summaries are once per period; alerts are suppressed for identical content even across periods. A changed payload gets a new identity; returning to a previously seen state is suppressed. The ledger records prepared previews, not sent emails. The replay workflow carries the local ledger forward and asserts zero repeat previews. Local files are not a shared durable outbox across hosted runners; this implementation assumes one writer and does not guarantee atomic multi-file publication, concurrent deduplication, delivery, or recovery. Production needs transactional shared storage, delivery reconciliation, severity thresholds, recurring schedules, and authorized integration. Do not use the synthetic ledger for production.
+
+No existing files replaced. Commercial operations, purchasing, provider requests and email delivery are disabled. System health is fixture-based; no real service status is inferred. All figures are synthetic, and earlier strategy preferences may be incomplete.
