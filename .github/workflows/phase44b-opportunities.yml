@@ -1,0 +1,31 @@
+name: Phase 4.4B - Offline Opportunity Dashboard
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate dashboard foundation and opportunity screening
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p phase44b-output
+          python -m unittest discover -s tests -p 'test_phase44a_dashboard.py' -v 2>&1 | tee phase44b-output/phase44a-tests.log
+          python -m unittest discover -s tests -p 'test_phase44b_opportunities.py' -v 2>&1 | tee phase44b-output/phase44b-tests.log
+      - name: Generate offline dashboard
+        run: python phase44b_opportunities.py --input fixtures/phase44b/products.json --operations fixtures/phase44a/phase43h-operations-report.json --output-dir phase44b-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44b-opportunity-evidence
+          path: phase44b-output/
+          if-no-files-found: error
+          retention-days: 7
