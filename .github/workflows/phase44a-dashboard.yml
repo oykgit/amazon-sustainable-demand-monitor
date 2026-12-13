@@ -1,0 +1,26 @@
+name: Phase 4.4A - Offline Dashboard Foundation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Test offline dashboard adapter
+        run: python -m unittest discover -s tests -p test_phase44a_dashboard.py -v
+      - name: Generate dashboard evidence
+        run: python phase44a_dashboard.py --input fixtures/phase44a/phase43h-operations-report.json --output-dir phase44a-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44a-dashboard-evidence
+          path: phase44a-output/
+          if-no-files-found: error
+          retention-days: 7
