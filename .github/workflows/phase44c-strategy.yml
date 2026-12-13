@@ -1,0 +1,32 @@
+name: Phase 4.4C - Offline Strategy Dashboard
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate dashboard and strategy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase44c-output
+          for phase in a_dashboard b_opportunities c_strategy; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase44c-output/phase44${phase}-tests.log"
+          done
+      - name: Generate offline strategy evidence
+        run: python phase44c_strategy.py --products fixtures/phase44b/products.json --operations fixtures/phase44a/phase43h-operations-report.json --scenarios fixtures/phase44c/strategies.json --output-dir phase44c-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44c-strategy-evidence
+          path: phase44c-output/
+          if-no-files-found: error
+          retention-days: 7
