@@ -1,0 +1,38 @@
+name: Phase 4.4D - Offline Reporting and Alerts
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate reporting and previous phases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase44d-output
+          for phase in a_dashboard b_opportunities c_strategy d_reporting; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase44d-output/phase44${phase}-tests.log"
+          done
+      - name: Generate offline reports and replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--products fixtures/phase44b/products.json --operations fixtures/phase44a/phase43h-operations-report.json --scenarios fixtures/phase44c/strategies.json --health fixtures/phase44d/health.json)
+          python phase44d_reporting.py "${args[@]}" --output-dir phase44d-output
+          python phase44d_reporting.py "${args[@]}" --prior-ledger phase44d-output/phase44d-ledger.json --output-dir phase44d-output/replay
+          python -c 'import json; from pathlib import Path; p=Path("phase44d-output"); a=json.loads((p/"phase44d-report.json").read_text()); b=json.loads((p/"replay/phase44d-report.json").read_text()); assert a["prepared_count"]>0 and b["prepared_count"]==0 and b["suppressed_count"]==a["prepared_count"]; assert a["emails_sent"]==b["emails_sent"]==0; print("OFFLINE_DUPLICATE_PREVENTION_PASSED")'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44d-reporting-evidence
+          path: phase44d-output/
+          if-no-files-found: error
+          retention-days: 7
