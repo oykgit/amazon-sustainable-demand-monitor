@@ -1,0 +1,32 @@
+name: Phase 4.4E - Offline Supplier and Launch Dashboard
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Validate launch planning and previous phases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase44e-output
+          for phase in a_dashboard b_opportunities c_strategy d_reporting e_launch; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase44e-output/phase44${phase}-tests.log"
+          done
+      - name: Generate offline launch evidence
+        run: python phase44e_launch.py --products fixtures/phase44b/products.json --operations fixtures/phase44a/phase43h-operations-report.json --scenarios fixtures/phase44c/strategies.json --health fixtures/phase44d/health.json --quotes fixtures/phase44e/quotes.json --output-dir phase44e-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase44e-launch-evidence
+          path: phase44e-output/
+          if-no-files-found: error
+          retention-days: 7
