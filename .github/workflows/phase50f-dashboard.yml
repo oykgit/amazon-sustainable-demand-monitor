@@ -1,0 +1,39 @@
+name: Phase 5.0F - Read-only Web Dashboard Validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Run offline regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase50f-output
+          for phase in a_dashboard b_opportunities c_strategy d_reporting e_launch f_dashboard; do
+            python -m unittest discover -s tests -p "test_phase44${phase}.py" -v 2>&1 | tee "phase50f-output/phase44${phase}-tests.log"
+          done
+          python -m unittest discover -s tests -p test_phase50a_readiness.py -v 2>&1 | tee phase50f-output/phase50a-tests.log
+          python -m unittest discover -s tests -p test_phase50b_discovery.py -v 2>&1 | tee phase50f-output/phase50b-tests.log
+          python -m unittest discover -s tests -p test_phase50c_history.py -v 2>&1 | tee phase50f-output/phase50c-tests.log
+          python -m unittest discover -s tests -p test_phase50d_finance.py -v 2>&1 | tee phase50f-output/phase50d-tests.log
+          python -m unittest discover -s tests -p test_phase50e_supplier.py -v 2>&1 | tee phase50f-output/phase50e-tests.log
+          python -m unittest discover -s tests -p test_phase50f_dashboard.py -v 2>&1 | tee phase50f-output/phase50f-tests.log
+      - name: Generate offline dashboard evidence
+        run: python phase50f_dashboard.py --output-dir phase50f-output
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: phase50f-dashboard-evidence
+          path: phase50f-output/
+          if-no-files-found: error
+          retention-days: 7
