@@ -69,10 +69,23 @@ def run(root,db,today):
         status=[]; body=b''.join(app({'PATH_INFO':path,'REQUEST_METHOD':method,'test.auth':auth},lambda s,h:status.append(s))); return status[0],body
     a,_=request('/commercial-intelligence',False); b,body=request('/commercial-intelligence/evidence.json',True); c,_=request('/commercial-intelligence',True,'POST'); d,_=request('/',False)
     if (a,b,c,d)!=('403 Forbidden','200 OK','405 Method Not Allowed','200 OK') or json.loads(body)['products']!=report['products']: raise RuntimeError('HTTP rehearsal failed')
-    result=dict(phase='5.0H',status='OFFLINE_END_TO_END_READY',mode=MODE,activation_status='BLOCKED',products=rows,notification_previews=ns,notifications_enqueued=len(ns),duplicates_suppressed=len(ns),mock_deliveries=1,uncertain_outcomes=1,interrupted_claims=1,replay_claims_blocked=3,ledger_states=states,sqlite_integrity=integrity,http_rehearsal={'unauthorized':a,'authorized_json':b,'modification':c,'existing_route':d},dashboard_sha256=hashlib.sha256(canonical(report).encode()).hexdigest(),input_sha256=report['input_sha256'],remaining_gates=sorted(set(report['remaining_gates'])|{'NEON_PRODUCTION_SCHEMA_AND_ROLES','BREVO_LIVE_DELIVERY','AUTHORIZED_PROVIDER_CONNECTIONS','LIVE_END_TO_END_VALIDATION','PRODUCTION_COMMISSIONING'}),verified_live_opportunities=0,actual_sales=None,actual_profit_eur=None,network_requests=0,production_database_writes=0,emails_sent=0,orders_placed=0,paid_calls=0,live_authorized=False,production_ready=False,purchases_enabled=False,commercial_reporting_enabled=False,render_deployed=False)
+    result=dict(phase='5.0H',status='OFFLINE_END_TO_END_READY',mode=MODE,activation_status='BLOCKED',products=rows,notification_previews=ns,notifications_enqueued=len(ns),duplicates_suppressed=len(ns),mock_deliveries=1,uncertain_outcomes=1,interrupted_claims=1,replay_claims_blocked=3,ledger_states=states,sqlite_integrity=integrity,http_rehearsal={'unauthorized':a,'authorized_json':b,'modification':c,'existing_route':d},dashboard_model_sha256=hashlib.sha256(canonical(report).encode('utf-8')).hexdigest(),dashboard_sha256=hashlib.sha256(render(report).encode('utf-8')).hexdigest(),input_sha256=report['input_sha256'],remaining_gates=sorted(set(report['remaining_gates'])|{'NEON_PRODUCTION_SCHEMA_AND_ROLES','BREVO_LIVE_DELIVERY','AUTHORIZED_PROVIDER_CONNECTIONS','LIVE_END_TO_END_VALIDATION','PRODUCTION_COMMISSIONING'}),verified_live_opportunities=0,actual_sales=None,actual_profit_eur=None,network_requests=0,production_database_writes=0,emails_sent=0,orders_placed=0,paid_calls=0,live_authorized=False,production_ready=False,purchases_enabled=False,commercial_reporting_enabled=False,render_deployed=False)
     return result,report
 
+def export(root, output_dir, today):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    r,d=run(root,output_dir/'phase50h-rehearsal.sqlite',today)
+    html=output_dir/'phase50h-dashboard.html'
+    html.write_bytes(render(d).encode('utf-8'))
+    if hashlib.sha256(html.read_bytes()).hexdigest()!=r['dashboard_sha256']:
+        raise RuntimeError('Dashboard HTML fingerprint mismatch')
+    if hashlib.sha256(canonical(d).encode('utf-8')).hexdigest()!=r['dashboard_model_sha256']:
+        raise RuntimeError('Dashboard model fingerprint mismatch')
+    (output_dir/'phase50h-report.json').write_text(json.dumps(r,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+    return r
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--output-dir',type=Path,required=True);a=p.parse_args();a.output_dir.mkdir(parents=True,exist_ok=True)
-    r,d=run(ROOT,a.output_dir/'phase50h-rehearsal.sqlite',dt.datetime.now(dt.timezone.utc).date());(a.output_dir/'phase50h-report.json').write_text(json.dumps(r,indent=2,allow_nan=False)+'\n');(a.output_dir/'phase50h-dashboard.html').write_text(render(d));print(r['status']);print('LIVE ACTIVATION: BLOCKED')
+    p=argparse.ArgumentParser();p.add_argument('--output-dir',type=Path,required=True);a=p.parse_args()
+    r=export(ROOT,a.output_dir,dt.datetime.now(dt.timezone.utc).date())
+    print(r['status']);print('DASHBOARD HTML FINGERPRINT: VERIFIED');print('LIVE ACTIVATION: BLOCKED')
 if __name__=='__main__': main()
