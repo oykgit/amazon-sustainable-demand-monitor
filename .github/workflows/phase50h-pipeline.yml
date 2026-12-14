@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p test_phase50h_pipeline.py -v 2>&1 | tee phase50h-output/phase50h-tests.log
-          grep -q "^Ran 12 tests" phase50h-output/phase50h-tests.log
+          grep -q "^Ran 14 tests" phase50h-output/phase50h-tests.log
           grep -q "^OK$" phase50h-output/phase50h-tests.log
           python phase50h_pipeline.py --output-dir phase50h-output
       - uses: actions/upload-artifact@v6
