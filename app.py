@@ -92,9 +92,17 @@ st.divider()
 navigation_band(SECONDARY_NAV, 'DEMAND & EVIDENCE', 'secondary_navigation')
 st.divider()
 navigation_band(TERTIARY_NAV, 'PROVIDERS & SAFEGUARDS', 'tertiary_navigation')
+# Phase 5.0F: separate protected workspace; existing 24 workspaces unchanged.
+if st.button('Commercial intelligence (Phase 5.0)', key='phase50f_native_nav', use_container_width=True):
+    st.session_state.v122_page = 'Commercial intelligence (Phase 5.0)'
+    st.rerun()
 page = st.session_state.v122_page
 st.caption(f'Current workspace: {page}')
 st.divider()
+
+if page == 'Commercial intelligence (Phase 5.0)':
+    from phase50f_streamlit import render_workspace
+    render_workspace(st)
 
 if page == 'Overview':
     from phase3f_dashboard import render_preview
