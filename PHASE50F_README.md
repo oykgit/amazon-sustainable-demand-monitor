@@ -1,0 +1,13 @@
+# Phase 5.0F — Read-only web dashboard staging
+Add the four files at their exact paths. Run the manually triggered Phase 5.0F workflow. It runs all twelve 4.4/5.0 test modules and produces twelve logs, JSON and HTML (14 files). The web adapter is not mounted automatically. No provider, database, scheduler, email or purchasing operations are enabled.
+
+The 5.0B–E reports are recomputed from common synthetic fixtures, matched by ASIN, date and eligibility. The 4.4 reporting rehearsal is a separate synthetic cohort and is not included in 5.0 counts. Live sales, profit and health are unavailable. Quote validity is compared against the UTC display/build date, not just the old fixture date; the entire snapshot remains synthetic. The snapshot is built once, so a future deployed integration must refresh the display date or regenerate it before serving a new day. The JSON endpoint excludes the legacy reporting payload; the HTML displays its labelled previews.
+
+## Existing application integration gate
+No existing application entry point, runtime framework, auth/session implementation or actual Render configuration was available in the archived packages. Do not change the Render start command, create another service, or expose the adapter publicly. For a WSGI app the intended interface is `mount(existing_app, build(), enabled=True, authorize=existing_authorization_predicate)`; the default is disabled and the authorizer must return literal True only for an authorized user. This is an interface contract, not a paste-ready patch to an unknown app. If the application is ASGI or Streamlit, a different framework-specific adapter is needed. The WSGI routes are `/commercial-intelligence` and `/commercial-intelligence/evidence.json`; both require authorization and allow GET/HEAD only. Existing other paths pass through. The route collision, existing auth, HTTPS, deployment and actual hosted smoke test must be reviewed before enabling. No secrets need to be sent in chat.
+
+Read-only repository inventory to establish integration target (run in Codespaces):
+```
+git ls-files | grep -Ei '(^|/)(app|main|server|wsgi|asgi|dashboard)\.py$|(^|/)(render\.ya?ml|Procfile|Dockerfile|requirements[^/]*\.txt|pyproject\.toml)$'
+```
+Provide the resulting paths and the non-secret Render start command. Do not print environment variables, credentials or URLs containing tokens. The existing app entry point and authentication code must be reviewed before generating the minimal mount patch. The full phase cannot be approved as deployed until that patch and authenticated hosted HTTP tests pass. No subscription or new credential required for this staging package.
