@@ -52,6 +52,8 @@ NAVIGATION = [
     'Profitability scenarios', 'ASIN price tracking', 'ASIN research comparison', 'Evidence quality audit', 'Research watchlist', 'Scheduled review audit', 'Controlled collection preview', 'Controlled Neon ingestion', 'Authorized provider preview', 'Open Library book catalogue', 'General product catalogue', 'UPCitemdb provider preview', 'Competition analysis', 'Method & safeguards'
 ]
 st.markdown("""<style>
+.st-key-phase50f_native_nav button {background:#163d65!important;color:#fff!important;border:2px solid #d5a44b!important;font-weight:750;min-height:3rem}
+.st-key-phase50f_native_nav button:hover {background:#255e95!important;color:#fff!important}
 /* Three always-visible navigation bands, 2 rows x 4 columns each. */
 .st-key-primary_navigation [data-testid="stButton"] button {background:#163d65;color:#fff;border:1px solid #27639b;font-weight:750;min-height:3.6rem;white-space:normal;line-height:1.2}
 .st-key-primary_navigation [data-testid="stButton"] button:hover {background:#255e95;color:#fff}

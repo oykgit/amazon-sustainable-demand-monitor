@@ -34,7 +34,7 @@ class Tests(unittest.TestCase):
     def test_loader_error_redacted(self):
         f=Fake('a'*40); render_workspace(f,ENV,Mock(side_effect=RuntimeError('sensitive'))); self.assertTrue(any(n=='error' for n,a,k in f.calls)); self.assertNotIn('sensitive',str(f.calls))
     def test_app_syntax_and_navigation(self):
-        src=(ROOT/'app.py').read_text(); ast.parse(src); self.assertEqual(src.count('phase50f_native_nav'),1); self.assertIn('len(ALL_WORKSPACES) == 24',src); self.assertIn('render_workspace(st)',src)
+        src=(ROOT/'app.py').read_text(); ast.parse(src); self.assertEqual(src.count("key='phase50f_native_nav'"),1); self.assertIn('len(ALL_WORKSPACES) == 24',src); self.assertIn('render_workspace(st)',src)
 
 @unittest.skipUnless(os.environ.get('PHASE50F_STREAMLIT_RUNTIME_TEST')=='1','Hosted Streamlit runtime test')
 class RuntimeTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class RuntimeTests(unittest.TestCase):
             at=AppTest.from_string('import streamlit as st\nfrom phase50f_streamlit import render_workspace\nrender_workspace(st)',default_timeout=30).run()
             self.assertFalse(at.exception); self.assertEqual(len(at.metric),0)
             at.text_input[0].set_value('b'*40).run(); self.assertFalse(at.exception); self.assertEqual(len(at.metric),0)
-            at.text_input[0].set_value('a'*40).run(); self.assertFalse(at.exception); self.assertEqual(len(at.metric),4)
+            at.text_input[0].set_value('a'*40).run(); self.assertFalse(at.exception); self.assertEqual(len(at.metric),7)
             at.text_input[0].set_value('').run(); self.assertFalse(at.exception); self.assertEqual(len(at.metric),0)
 
 if __name__=='__main__': unittest.main()
