@@ -1,0 +1,8 @@
+# Phase 5.1B.1 — Offline Keepa discovery contract
+
+Additive package. No existing file changes. Python standard library only.
+This phase builds the fixed UK Product Finder selection and normalizes synthetic ASIN responses. No transport exists, even in live mode. No credentials required. No product can qualify for commercial use until product details, non-ingestible classification, history, finance and compliance have been validated.
+
+Provider contract: https://keepa.com/api-docs/product-finder.html (domain 2, POST /query with key/domain query parameters and JSON selection body; no stats option planned). Price uses minor currency units, marketplace NEW price, not necessarily Buy Box or delivered price. Filters are provider-side intentions, not independently verified attributes. 50 is minimum page size. No pagination yet. Token cost reported by provider is not a hard budget; next phase must establish durable request controls and handle uncertainty. The example response is synthetic, including token fields. No live provider responses tested.
+
+Run `python -m unittest discover -s tests -p test_phase51b_keepa.py -v` and `python phase51b_keepa.py --output phase51b-report.json` from repository root. Hosted workflow is manual only. No Render or Cloudflare changes. Phase 5.1B.2 adds bounded transport, persistent budget and authorization controls before any live request. Existing phase50b feed adapter remains unchanged; mapping hydrated product records to it is future work. First page only; future automated query rotation and category verification are required. No purchases or emails authorized.
