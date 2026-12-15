@@ -1,0 +1,29 @@
+name: Phase 5.1C - Offline historical evidence mapping
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Offline tests
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p test_phase51c_history.py -v 2>&1 | tee phase51c-tests.log
+          python phase51c_history.py --output phase51c-report.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: phase51c-history-evidence
+          path: |
+            phase51c-tests.log
+            phase51c-report.json
+          if-no-files-found: error
