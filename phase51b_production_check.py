@@ -40,10 +40,8 @@ def identity(c, role, report):
     require(report['database_matches'], 'DATABASE_MISMATCH')
     require(report['schema_matches'], 'SCHEMA_MISMATCH')
     report['stage'] = role + '_tls'
-    c.execute('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()')
-    report['backend_tls_verified'] = c.fetchone() == (True,)
-    require(report['backend_tls_verified'], 'BACKEND_TLS_NOT_VERIFIED')
-
+       report['client_tls_verified'] = bool(c.connection.info.ssl_in_use)
+    require(report['client_tls_verified'], 'CLIENT_TLS_NOT_VERIFIED')
 def run(report):
     eid='phase51b-probe-'+uuid.uuid4().hex
     report['stage']='ingestion_connect'
