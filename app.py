@@ -1,5 +1,11 @@
 import io
 import streamlit as st
+from phase51a_auth import require_login
+
+st.set_page_config(page_title='Amazon Sustainable Demand Monitor V2.0 repair',page_icon='📦',layout='wide')
+if not require_login(st):
+    st.stop()
+
 from provider_readiness import readiness
 from historical_provider import preview_keepa
 from historical_evidence import analyse as analyse_historical_evidence, REQUIRED as HISTORICAL_FIELDS
@@ -42,7 +48,6 @@ from neon_readiness import read_interest_summary
 from free_sources import (RANK_FIELDS,TREND_FIELDS,import_rank_snapshots,rank_summary,
                           import_search_interest,search_interest_summary)
 
-st.set_page_config(page_title='Amazon Sustainable Demand Monitor V2.0 repair',page_icon='📦',layout='wide')
 st.title('📦 Amazon Sustainable Demand Monitor')
 st.caption('V2.0 repair • demand intelligence & profitability scenarios • UK & Ireland • No orders or purchases')
 st.warning('No live Amazon API. Free catalogue lookups do not establish Amazon sales or prices. Scheduled collection runs only when you configure an authorised CSV feed in GitHub Actions. Amazon sales volumes are NOT known. No purchase recommendations from rankings or search interest alone.')
