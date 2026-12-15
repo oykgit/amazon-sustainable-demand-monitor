@@ -1,0 +1,33 @@
+name: Phase 5.1B.2 - Keepa offline budget controls
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Offline tests and report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_phase51b*.py' -v 2>&1 | tee phase51b-budget-tests.log
+          grep -q '^Ran 38 tests' phase51b-budget-tests.log
+          grep -q '^OK$' phase51b-budget-tests.log
+          python phase51b_budget.py --output phase51b-budget-report.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: phase51b-budget-evidence
+          path: |
+            phase51b-budget-tests.log
+            phase51b-budget-report.json
+          if-no-files-found: error
+          retention-days: 7
