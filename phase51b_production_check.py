@@ -40,8 +40,9 @@ def identity(c, role, report):
     require(report['database_matches'], 'DATABASE_MISMATCH')
     require(report['schema_matches'], 'SCHEMA_MISMATCH')
     report['stage'] = role + '_tls'
-       report['client_tls_verified'] = bool(c.connection.info.ssl_in_use)
+    report['client_tls_verified'] = bool(c.connection.info.ssl_in_use)
     require(report['client_tls_verified'], 'CLIENT_TLS_NOT_VERIFIED')
+
 def run(report):
     eid='phase51b-probe-'+uuid.uuid4().hex
     report['stage']='ingestion_connect'
@@ -79,7 +80,7 @@ if __name__=='__main__':
     except Exception as exc:
         report['error_type']=type(exc).__name__
         report['sqlstate']=getattr(exc,'pgcode',None)
-        if type(exc) is RuntimeError and str(exc) in {'CHECK_FAILED','UNEXPECTED_PERMISSION','ROLE_MISMATCH','DATABASE_MISMATCH','SCHEMA_MISMATCH','BACKEND_TLS_NOT_VERIFIED'}:
+        if type(exc) is RuntimeError and str(exc) in {'CHECK_FAILED','UNEXPECTED_PERMISSION','ROLE_MISMATCH','DATABASE_MISMATCH','SCHEMA_MISMATCH','CLIENT_TLS_NOT_VERIFIED'}:
             report['reason']=str(exc)
     finally:
         with open('phase51b-production-report.json','w') as f: json.dump(report,f,indent=2)
