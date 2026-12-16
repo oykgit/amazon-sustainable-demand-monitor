@@ -1,0 +1,30 @@
+name: Phase 5.4 - Offline sentiment and complaint analysis
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate customer intelligence
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_phase52_architecture.py' -v 2>&1 | tee phase54-architecture-tests.log
+          python -m unittest discover -s tests -p 'test_phase53_acquisition.py' -v 2>&1 | tee phase54-acquisition-tests.log
+          python -m unittest discover -s tests -p 'test_phase54_sentiment.py' -v 2>&1 | tee phase54-tests.log
+          python phase54_sentiment.py --output phase54-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase54-sentiment-evidence
+          path: |
+            phase54-architecture-tests.log
+            phase54-acquisition-tests.log
+            phase54-tests.log
+            phase54-report.json
+          if-no-files-found: error
