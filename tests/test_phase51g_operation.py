@@ -47,3 +47,16 @@ class Pg(unittest.TestCase):
         from phase51b_campaign import simulate_job
         l=HistoryLedger(self.c); simulate_job(l,C,NOW,C.plan(NOW)['jobs'][0]['job_id'],Path('fixtures/phase51b/finder.json').read_bytes())
         simulate_history(l,C,NOW,json.dumps({'tokensConsumed':1,'products':[example(NOW)]}).encode()); a=run(self.c,self.o,C,NOW); self.assertEqual(a['inserted'],7); self.assertEqual(a['outbox']['INSERTED'],10)
+
+    def test_cli_rehearsal(self):
+        from unittest.mock import patch
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(sys, 'argv', ['phase51g_operation.py', '--output-dir', tmp]):
+                main()
+            report=json.loads((Path(tmp)/'phase51g-report.json').read_text())
+            self.assertEqual(report['first']['status'],'OFFLINE_OPERATION_READY')
+            self.assertEqual(report['first']['inserted'],7)
+            self.assertEqual(report['replay']['inserted'],0)
+            self.assertEqual(report['replay']['outbox']['DUPLICATE'],10)
+            self.assertTrue((Path(tmp)/'phase51g-preview.html').is_file())

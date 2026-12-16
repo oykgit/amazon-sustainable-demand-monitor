@@ -95,10 +95,11 @@ def main():
     import sqlite3
     p=argparse.ArgumentParser(); p.add_argument('--output-dir',type=Path,required=True); a=p.parse_args(); a.output_dir.mkdir(exist_ok=True,parents=True)
     campaign=Campaign(NOW,NOW+dt.timedelta(days=30),['101','102'],True)
-    with connect() as c:
+    from contextlib import closing
+    with closing(connect()) as c:
         setup(c,reset=True)
-        with sqlite3.connect(a.output_dir/'outbox.sqlite') as o: first=run(c,o,campaign,NOW)
-        with sqlite3.connect(a.output_dir/'outbox.sqlite') as o: replay=run(c,o,campaign,NOW)
+        with closing(sqlite3.connect(a.output_dir/'outbox.sqlite')) as o: first=run(c,o,campaign,NOW)
+        with closing(sqlite3.connect(a.output_dir/'outbox.sqlite')) as o: replay=run(c,o,campaign,NOW)
     if first['status']!='OFFLINE_OPERATION_READY' or first['finance_records']!=2 or replay['inserted']!=0 or replay['outbox']['DUPLICATE']!=first['outbox']['INSERTED']: raise RuntimeError('Integrated replay failed')
     (a.output_dir/'phase51g-report.json').write_text(json.dumps({'first':first,'replay':replay},indent=2)+'\n')
     (a.output_dir/'phase51g-preview.html').write_text(render(first['report']))
