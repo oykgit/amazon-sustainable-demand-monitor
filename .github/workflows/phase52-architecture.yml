@@ -1,0 +1,26 @@
+name: Phase 5.2 - Offline customer intelligence architecture
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate architecture
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_phase52_architecture.py -v 2>&1 | tee phase52-tests.log
+          python phase52_architecture.py --root . --output phase52-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase52-architecture-evidence
+          path: |
+            phase52-tests.log
+            phase52-report.json
+          if-no-files-found: error
