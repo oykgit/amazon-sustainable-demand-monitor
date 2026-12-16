@@ -1,0 +1,33 @@
+name: Phase 5.1E - Offline profitability and sourcing comparison
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            python -m unittest discover -s tests -p 'test_phase50d_finance.py' -v
+            python -m unittest discover -s tests -p 'test_phase50e_supplier.py' -v
+            python -m unittest discover -s tests -p 'test_phase51c_history.py' -v
+            python -m unittest discover -s tests -p 'test_phase51c_assessment.py' -v
+            python -m unittest discover -s tests -p 'test_phase51e_commercial.py' -v
+          } 2>&1 | tee phase51e-tests.log
+          python phase51e_commercial.py --output phase51e-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase51e-commercial-evidence
+          path: |
+            phase51e-tests.log
+            phase51e-report.json
+          if-no-files-found: error
