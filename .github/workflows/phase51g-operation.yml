@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p phase51g-output
-          for pair in 'phase51b*:38' 'research_plan51:18' 'keepa_transport51:15' 'campaign51:15' 'phase51c*:54' 'phase51d_storage:19' 'phase50d_finance:20' 'phase50e_supplier:20' 'phase51e_commercial:19' 'phase51f_reporting:15' 'phase51g_operation:11'; do
+          for pair in 'phase51b*:38' 'research_plan51:18' 'keepa_transport51:15' 'campaign51:15' 'phase51c*:54' 'phase51d_storage:19' 'phase50d_finance:20' 'phase50e_supplier:20' 'phase51e_commercial:19' 'phase51f_reporting:15' 'phase51g_operation:12'; do
             name="${pair%:*}"
             file="phase51g-output/${name//\*/all}-tests.log"
             python -m unittest discover -s tests -p "test_${name}.py" -v 2>&1 | tee "$file"
