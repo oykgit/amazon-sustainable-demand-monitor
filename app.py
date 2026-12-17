@@ -59,6 +59,8 @@ NAVIGATION = [
 st.markdown("""<style>
 .st-key-phase50f_native_nav button {background:#163d65!important;color:#fff!important;border:2px solid #d5a44b!important;font-weight:750;min-height:3rem}
 .st-key-phase50f_native_nav button:hover {background:#255e95!important;color:#fff!important}
+.st-key-phase512_native_nav button {background:#165a50!important;color:#fff!important;border:2px solid #d5a44b!important;font-weight:750;min-height:3rem}
+.st-key-phase512_native_nav button:hover {background:#218373!important;color:#fff!important}
 /* Three always-visible navigation bands, 2 rows x 4 columns each. */
 .st-key-primary_navigation [data-testid="stButton"] button {background:#163d65;color:#fff;border:1px solid #27639b;font-weight:750;min-height:3.6rem;white-space:normal;line-height:1.2}
 .st-key-primary_navigation [data-testid="stButton"] button:hover {background:#255e95;color:#fff}
@@ -103,9 +105,17 @@ navigation_band(TERTIARY_NAV, 'PROVIDERS & SAFEGUARDS', 'tertiary_navigation')
 if st.button('Commercial intelligence (Phase 5.0)', key='phase50f_native_nav', use_container_width=True):
     st.session_state.v122_page = 'Commercial intelligence (Phase 5.0)'
     st.rerun()
+# Phase 5.12: protected, independent offline lifecycle intelligence workspace.
+if st.button('Integrated intelligence (Phase 5.12)', key='phase512_native_nav', use_container_width=True):
+    st.session_state.v122_page = 'Integrated intelligence (Phase 5.12)'
+    st.rerun()
 page = st.session_state.v122_page
 st.caption(f'Current workspace: {page}')
 st.divider()
+
+if page == 'Integrated intelligence (Phase 5.12)':
+    from phase512_integration import render_workspace as render_integrated_workspace
+    render_integrated_workspace(st)
 
 if page == 'Commercial intelligence (Phase 5.0)':
     from phase50f_streamlit import render_workspace
