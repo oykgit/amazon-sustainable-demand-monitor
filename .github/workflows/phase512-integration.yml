@@ -1,0 +1,77 @@
+name: Phase 5.12 - Integrated offline intelligence and automation
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - app.py
+      - phase512_integration.py
+      - tests/test_phase512_integration.py
+      - .github/workflows/phase512-integration.yml
+  schedule:
+    - cron: '17 11 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: phase512-offline-integration-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name != 'schedule' || vars.PHASE512_OFFLINE_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+      PHASE50G_DISPOSABLE_PG: '0'
+      KEEPA_API_KEY: ''
+      DATABASE_URL: ''
+      DATABASE_READER_URL: ''
+      DATABASE_INGESTION_URL: ''
+      DATABASE_ADMIN_URL: ''
+      BREVO_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run targeted prior and integrated regression suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p phase512-output/tests
+          for group in 50b_discovery 50c_history 50d_finance 50e_supplier 50g_notifications 51f_reporting 52_architecture 53_acquisition 54_sentiment 55_competitor_gap 56_innovation 57_branding 58_economics 59_manufacturer 510_launch 511_feedback 512_integration; do
+            python -m unittest discover -s tests -p "test_phase${group}.py" -v 2>&1 | tee "phase512-output/tests/phase${group}-tests.log"
+          done
+          python -m py_compile app.py phase512_integration.py
+      - name: Smoke-test native Streamlit workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install 'streamlit>=1.39,<2'
+          python - <<'PYSMOKE' | tee phase512-output/streamlit-smoke.log
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_string("import streamlit as st\nfrom phase512_integration import render_workspace\nrender_workspace(st)").run(timeout=45)
+          assert not app.exception, app.exception
+          assert len(app.tabs) == 6, "Missing intelligence sections"
+          assert any(m.label == "Verified opportunities" and m.value == "0" for m in app.metric)
+          print("STREAMLIT_OFFLINE_WORKSPACE_PASSED")
+          PYSMOKE
+      - name: Generate and replay the daily offline bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          today="$(date -u +%F)"
+          python phase512_integration.py --output-dir phase512-output/bundles --date "$today" | tee phase512-output/first-run.log
+          grep -Fx PUBLISHED phase512-output/first-run.log
+          python phase512_integration.py --output-dir phase512-output/bundles --date "$today" | tee phase512-output/replay.log
+          grep -Fx ALREADY_PUBLISHED phase512-output/replay.log
+      - name: Upload offline evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: phase512-integration-evidence
+          path: phase512-output/
+          if-no-files-found: error
+          retention-days: 7
