@@ -1,0 +1,52 @@
+name: Phase 5.11 - Offline post-launch monitoring and feedback
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RESEARCH_PROVIDER_NETWORK_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate sourcing, customer intelligence, launch drafts and feedback
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_phase50e_supplier.py' -v 2>&1 | tee phase511-legacy-sourcing-tests.log
+          python -m unittest discover -s tests -p 'test_phase52_architecture.py' -v 2>&1 | tee phase511-architecture-tests.log
+          python -m unittest discover -s tests -p 'test_phase53_acquisition.py' -v 2>&1 | tee phase511-acquisition-tests.log
+          python -m unittest discover -s tests -p 'test_phase54_sentiment.py' -v 2>&1 | tee phase511-sentiment-tests.log
+          python -m unittest discover -s tests -p 'test_phase55_competitor_gap.py' -v 2>&1 | tee phase511-gap-tests.log
+          python -m unittest discover -s tests -p 'test_phase56_innovation.py' -v 2>&1 | tee phase511-innovation-tests.log
+          python -m unittest discover -s tests -p 'test_phase57_branding.py' -v 2>&1 | tee phase511-branding-tests.log
+          python -m unittest discover -s tests -p 'test_phase58_economics.py' -v 2>&1 | tee phase511-economics-tests.log
+          python -m unittest discover -s tests -p 'test_phase59_manufacturer.py' -v 2>&1 | tee phase511-manufacturer-tests.log
+          python -m unittest discover -s tests -p 'test_phase510_launch.py' -v 2>&1 | tee phase511-launch-tests.log
+          python -m unittest discover -s tests -p 'test_phase511_feedback.py' -v 2>&1 | tee phase511-tests.log
+          python phase511_feedback.py --output phase511-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase511-feedback-evidence
+          path: |
+            phase511-legacy-sourcing-tests.log
+            phase511-architecture-tests.log
+            phase511-acquisition-tests.log
+            phase511-sentiment-tests.log
+            phase511-gap-tests.log
+            phase511-innovation-tests.log
+            phase511-branding-tests.log
+            phase511-economics-tests.log
+            phase511-manufacturer-tests.log
+            phase511-launch-tests.log
+            phase511-tests.log
+            phase511-report.json
+          if-no-files-found: error
+          retention-days: 7
