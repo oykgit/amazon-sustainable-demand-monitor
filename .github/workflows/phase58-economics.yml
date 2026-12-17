@@ -1,0 +1,42 @@
+name: Phase 5.8 - Offline improvement economics
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate customer intelligence and scenario economics
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_phase52_architecture.py' -v 2>&1 | tee phase58-architecture-tests.log
+          python -m unittest discover -s tests -p 'test_phase53_acquisition.py' -v 2>&1 | tee phase58-acquisition-tests.log
+          python -m unittest discover -s tests -p 'test_phase54_sentiment.py' -v 2>&1 | tee phase58-sentiment-tests.log
+          python -m unittest discover -s tests -p 'test_phase55_competitor_gap.py' -v 2>&1 | tee phase58-gap-tests.log
+          python -m unittest discover -s tests -p 'test_phase56_innovation.py' -v 2>&1 | tee phase58-innovation-tests.log
+          python -m unittest discover -s tests -p 'test_phase57_branding.py' -v 2>&1 | tee phase58-branding-tests.log
+          python -m unittest discover -s tests -p 'test_phase58_economics.py' -v 2>&1 | tee phase58-tests.log
+          python phase58_economics.py --output phase58-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase58-economics-evidence
+          path: |
+            phase58-architecture-tests.log
+            phase58-acquisition-tests.log
+            phase58-sentiment-tests.log
+            phase58-gap-tests.log
+            phase58-innovation-tests.log
+            phase58-branding-tests.log
+            phase58-tests.log
+            phase58-report.json
+          if-no-files-found: error
+          retention-days: 7
