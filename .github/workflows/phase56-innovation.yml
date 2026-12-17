@@ -1,0 +1,38 @@
+name: Phase 5.6 - Offline product design and innovation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate customer intelligence and innovation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_phase52_architecture.py' -v 2>&1 | tee phase56-architecture-tests.log
+          python -m unittest discover -s tests -p 'test_phase53_acquisition.py' -v 2>&1 | tee phase56-acquisition-tests.log
+          python -m unittest discover -s tests -p 'test_phase54_sentiment.py' -v 2>&1 | tee phase56-sentiment-tests.log
+          python -m unittest discover -s tests -p 'test_phase55_competitor_gap.py' -v 2>&1 | tee phase56-gap-tests.log
+          python -m unittest discover -s tests -p 'test_phase56_innovation.py' -v 2>&1 | tee phase56-tests.log
+          python phase56_innovation.py --output phase56-report.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase56-innovation-evidence
+          path: |
+            phase56-architecture-tests.log
+            phase56-acquisition-tests.log
+            phase56-sentiment-tests.log
+            phase56-gap-tests.log
+            phase56-tests.log
+            phase56-report.json
+          if-no-files-found: error
+          retention-days: 7
