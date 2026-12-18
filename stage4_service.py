@@ -53,6 +53,29 @@ def read_status(env=None):
     except Exception:
         return _status("STATUS_UNAVAILABLE")
 
+def read_retention_status(env=None):
+    env=os.environ if env is None else env
+    dsn=env.get("DATABASE_READER_URL")
+    if not dsn: return {"status":"RETENTION_NOT_CONFIGURED"}
+    try:
+        with closing(_connect(dsn,"monitor_reader")) as conn:
+            with conn,conn.cursor() as c:
+                c.execute("SET TRANSACTION READ ONLY")
+                c.execute("SET LOCAL statement_timeout = '5s'")
+                c.execute("SELECT last_checked_at,deleted_count,due_remaining FROM public.stage4_retention_status")
+                rows=c.fetchall()
+                if not rows: return {"status":"NO_RETENTION_RUN"}
+                if len(rows)!=1: return {"status":"RETENTION_UNAVAILABLE"}
+                checked,deleted,due=rows[0]
+                from datetime import datetime,timezone,timedelta
+                if any(type(n) is not int or n<0 for n in (deleted,due)) or checked.utcoffset() is None:
+                    return {"status":"RETENTION_UNAVAILABLE"}
+                fresh=timedelta(0)<=datetime.now(timezone.utc)-checked<=timedelta(hours=26)
+                return {"status":"RETENTION_CHECKED" if fresh and due==0 else "RETENTION_REVIEW_REQUIRED",
+                        "last_checked_at":checked.isoformat(),"deleted_today":deleted,"due_remaining":due}
+    except Exception:
+        return {"status":"RETENTION_UNAVAILABLE"}
+
 def render_workspace(st):
     st.header("Controlled UK research pilot")
     st.caption("Operational accounting only. No verified purchase opportunities, live research or paid calls are authorized by opening this page.")
@@ -68,6 +91,15 @@ def render_workspace(st):
     st.metric("Unresolved requests",r["unresolved_requests"])
     st.metric("Verified opportunities",0)
     if r["unresolved_requests"]: st.error("Review required. Do not retry an uncertain provider request.")
+    st.subheader("Retention safeguards")
+    retention=read_retention_status()
+    st.caption("Last cleanup status: "+retention["status"])
+    if "last_checked_at" in retention:
+        st.caption("Last check: "+retention["last_checked_at"])
+        st.metric("Expired rows removed on last audit day",retention["deleted_today"])
+        st.metric("Due records remaining",retention["due_remaining"])
+    if retention["status"]!="RETENTION_CHECKED":
+        st.warning("Retention verification pending or requires operator review. Live research remains blocked.")
 
 def scheduled(env=None):
     # No secret lookup, network or connection in disarmed mode.

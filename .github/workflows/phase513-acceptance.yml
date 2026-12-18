@@ -13,6 +13,10 @@ on:
       - provider_readiness.py
       - tests/test_historical_provider.py
       - COMMISSIONING_STAGE_2C1.md
+      - 'stage4*.py'
+      - 'tests/test_stage4*.py'
+      - 'migrations/stage4*.sql'
+      - '.github/workflows/stage4*.yml'
 permissions:
   contents: read
 concurrency:
