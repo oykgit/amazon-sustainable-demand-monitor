@@ -1,0 +1,41 @@
+name: Stage 5B - UK product categories and exclusions
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Test offline category policy
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p test_stage5b_uk_categories.py -v 2>&1 | tee stage5b-tests.log
+      - name: Verify existing integrated live latch
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          tree=ast.parse(Path("stage4c_pipeline.py").read_text())
+          matches=[n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="LIVE_RELEASED" for t in n.targets)]
+          assert len(matches)==1 and isinstance(matches[0],ast.Constant) and matches[0].value is False, "Live latch not confirmed"
+          print("STAGE4C_LIVE_LATCH_DISARMED")
+          PY
+      - name: Generate policy evidence
+        run: python stage5b_uk_categories.py --output stage5b-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage5b-category-evidence
+          path: |
+            stage5b-tests.log
+            stage5b-report.json
+          if-no-files-found: warn
+          retention-days: 7
