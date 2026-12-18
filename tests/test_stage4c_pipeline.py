@@ -151,8 +151,10 @@ class Stage4CPostgres(unittest.TestCase):
             with conn,conn.cursor() as c:
                 c.execute("SELECT current_database(),current_user")
                 self.assertEqual(c.fetchone(),("stage4test","stage4test"))
+                c.execute("DROP VIEW IF EXISTS public.stage4_commissioning_status")
                 c.execute("DROP TABLE IF EXISTS public.stage4_candidates,public.stage4_categories,public.stage4_research_policy,public.stage4_pilot_requests,public.stage4_pilot_control")
                 c.execute("CREATE ROLE monitor_ingestion NOLOGIN")
+                c.execute("CREATE ROLE monitor_reader NOLOGIN")
             with conn,conn.cursor() as c:
                 c.execute(Path("migrations/stage4c_research.sql").read_text())
                 c.execute("SELECT clock_timestamp()")
@@ -161,6 +163,11 @@ class Stage4CPostgres(unittest.TestCase):
                 seed(c,start,lambda c,q,p:c.execute(q.replace("?","%s"),p))
                 c.execute("SELECT has_column_privilege('monitor_ingestion','stage4_pilot_control','balance','UPDATE'),has_column_privilege('monitor_ingestion','stage4_pilot_control','mode','UPDATE'),has_table_privilege('monitor_ingestion','stage4_candidates','DELETE')")
                 self.assertEqual(c.fetchone(),(True,False,False))
+                c.execute("SELECT has_table_privilege('monitor_reader','stage4_commissioning_status','SELECT'),has_table_privilege('monitor_reader','stage4_candidates','SELECT'),has_table_privilege('monitor_reader','stage4_pilot_control','UPDATE')")
+                self.assertEqual(c.fetchone(),(True,False,False))
+                c.execute("SET LOCAL ROLE monitor_reader")
+                c.execute("SELECT mode,request_count,reserved_tokens FROM stage4_commissioning_status")
+                self.assertEqual(c.fetchone(),("TEST_ONLY",0,0))
             def restricted():
                 con=self.connect()
                 con.autocommit=True
