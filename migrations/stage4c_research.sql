@@ -54,4 +54,13 @@ GRANT INSERT ON stage4_candidates TO monitor_ingestion;
 GRANT UPDATE(state,history_claim,assessment,source_digest) ON stage4_candidates TO monitor_ingestion;
 -- No direct reader or delivery access to provider evidence until approved retention
 -- handling and authenticated report integration are commissioned.
+CREATE VIEW public.stage4_commissioning_status AS
+SELECT COALESCE((SELECT mode FROM public.stage4_pilot_control WHERE id=1),'DISARMED') AS mode,
+       COUNT(*)::bigint AS request_count,
+       COALESCE(SUM(reserved),0)::bigint AS reserved_tokens,
+       COALESCE(SUM(actual),0)::bigint AS known_actual_tokens,
+       COUNT(*) FILTER (WHERE state<>'COMPLETE')::bigint AS unresolved_requests
+FROM public.stage4_pilot_requests;
+REVOKE ALL ON public.stage4_commissioning_status FROM PUBLIC;
+GRANT SELECT ON public.stage4_commissioning_status TO monitor_reader;
 COMMIT;
