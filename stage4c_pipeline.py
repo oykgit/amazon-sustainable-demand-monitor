@@ -50,6 +50,12 @@ class IntegratedLedger(PilotLedger):
         if not policy or policy[0]!=("PROVIDER_APPROVED" if live else "FIXTURE_ONLY") or not policy[1].strip():
             return None
         now=self._now(c)
+        if live:
+            # A missing, stale or unsuccessful independent retention job blocks paid requests.
+            c.execute("SELECT last_checked_at,due_remaining FROM public.stage4_retention_status")
+            cleanup=c.fetchone()
+            if not cleanup or cleanup[1]!=0 or not timedelta(0)<=now-cleanup[0]<=timedelta(hours=26):
+                return None
         first=_instant(start)
         end=min(first+timedelta(days=30),_instant(renewal)-timedelta(days=1),_instant(policy[2]))
         return now,first,end,policy[0]
