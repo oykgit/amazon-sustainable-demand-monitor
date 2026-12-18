@@ -94,41 +94,46 @@ class PilotLedger:
             return {"status":"INVALID_REQUEST"}
         if live and self.dialect!="postgres":
             return {"status":"PRODUCTION_LEDGER_REQUIRED"}
+        if live:
+            return {"status":"INTEGRATED_PIPELINE_REQUIRED"}
         with self._transaction() as c:
-            control=self._control(c)
-            if control is None:
-                return {"status":"CONTROL_MISSING"}
-            start,renewal,mode,cost,retention,balance=control
-            if (mode!=("LIVE_APPROVED" if live else "TEST_ONLY") or
-                cost!=1 or retention!=1):
-                return {"status":"DISARMED"}
-            now=self._now(c)
-            start,renewal=datetime.fromisoformat(start),datetime.fromisoformat(renewal)
-            c.execute("SELECT id,kind,created,reserved,actual,state,fingerprint "
-                      "FROM stage4_pilot_requests")
-            rows=c.fetchall()
-            snapshot=[dict(id=r[0],kind=r[1],created=datetime.fromisoformat(r[2]),
-                           reserved=r[3],actual=r[4],state=r[5]) for r in rows]
-            decision=evaluate(start=start,renewal=renewal,now=now,kind=spec.kind,
-                              size=spec.size,ledger=snapshot)
-            if decision["status"]!="OFFLINE_PROPOSAL_WITHIN_LIMITS":
-                return {"status":decision["status"]}
-            # Don't begin a request near midnight or campaign expiry.
-            cutoff=min(datetime.fromisoformat(decision["end_utc"]),
-                       now.replace(hour=0,minute=0,second=0,microsecond=0)+timedelta(days=1))
-            if cutoff-now<=timedelta(seconds=60):
-                return {"status":"WINDOW_CLOSING"}
-            if any(r[6]==spec.fingerprint for r in rows):
-                return {"status":"DUPLICATE_BLOCKED"}
-            if type(balance) is not int or balance<RESERVE:
-                return {"status":"BALANCE_BLOCKED"}
-            eid=uuid4().hex
-            self._execute(c,"INSERT INTO stage4_pilot_requests "
-                          "(id,kind,fingerprint,created,day,reserved,state) VALUES (?,?,?,?,?,?,'CLAIMED')",
-                          (eid,spec.kind,spec.fingerprint,now.isoformat(),now.date().isoformat(),RESERVE))
-            # Conservative debit before dispatch; unknown outcome is never refunded.
-            self._execute(c,"UPDATE stage4_pilot_control SET balance=balance-? WHERE id=1",(RESERVE,))
-            return {"status":"RESERVED","id":eid}
+            return self._claim_locked(c,spec,live=False)
+
+    def _claim_locked(self,c,spec,*,live):
+        control=self._control(c)
+        if control is None:
+            return {"status":"CONTROL_MISSING"}
+        start,renewal,mode,cost,retention,balance=control
+        if (mode!=("LIVE_APPROVED" if live else "TEST_ONLY") or
+            cost!=1 or retention!=1):
+            return {"status":"DISARMED"}
+        now=self._now(c)
+        start,renewal=datetime.fromisoformat(start),datetime.fromisoformat(renewal)
+        c.execute("SELECT id,kind,created,reserved,actual,state,fingerprint "
+                  "FROM stage4_pilot_requests")
+        rows=c.fetchall()
+        snapshot=[dict(id=r[0],kind=r[1],created=datetime.fromisoformat(r[2]),
+                       reserved=r[3],actual=r[4],state=r[5]) for r in rows]
+        decision=evaluate(start=start,renewal=renewal,now=now,kind=spec.kind,
+                          size=spec.size,ledger=snapshot)
+        if decision["status"]!="OFFLINE_PROPOSAL_WITHIN_LIMITS":
+            return {"status":decision["status"]}
+        # Don't begin a request near midnight or campaign expiry.
+        cutoff=min(datetime.fromisoformat(decision["end_utc"]),
+                   now.replace(hour=0,minute=0,second=0,microsecond=0)+timedelta(days=1))
+        if cutoff-now<=timedelta(seconds=60):
+            return {"status":"WINDOW_CLOSING"}
+        if any(r[6]==spec.fingerprint for r in rows):
+            return {"status":"DUPLICATE_BLOCKED"}
+        if type(balance) is not int or balance<RESERVE:
+            return {"status":"BALANCE_BLOCKED"}
+        eid=uuid4().hex
+        self._execute(c,"INSERT INTO stage4_pilot_requests "
+                      "(id,kind,fingerprint,created,day,reserved,state) VALUES (?,?,?,?,?,?,'CLAIMED')",
+                      (eid,spec.kind,spec.fingerprint,now.isoformat(),now.date().isoformat(),RESERVE))
+        # Conservative debit before dispatch; unknown outcome is never refunded.
+        self._execute(c,"UPDATE stage4_pilot_control SET balance=balance-? WHERE id=1",(RESERVE,))
+        return {"status":"RESERVED","id":eid}
 
     def settle(self,eid,state,actual,balance):
         if state not in ("COMPLETE","UNCERTAIN","OVERRUN"):
@@ -141,11 +146,14 @@ class PilotLedger:
         if state=="OVERRUN" and (actual is None or actual<=RESERVE):
             raise ValueError("INVALID_OVERRUN")
         with self._transaction() as c:
-            if self._control(c) is None:
-                raise RuntimeError("CONTROL_MISSING")
-            self._execute(c,"UPDATE stage4_pilot_requests SET state=?,actual=? "
-                          "WHERE id=? AND state='CLAIMED'",(state,actual,eid))
-            if c.rowcount!=1:
-                raise RuntimeError("CLAIM_NOT_FOUND_OR_ALREADY_SETTLED")
-            if state=="COMPLETE":
-                self._execute(c,"UPDATE stage4_pilot_control SET balance=? WHERE id=1",(balance,))
+            self._settle_locked(c,eid,state,actual,balance)
+
+    def _settle_locked(self,c,eid,state,actual,balance):
+        if self._control(c) is None:
+            raise RuntimeError("CONTROL_MISSING")
+        self._execute(c,"UPDATE stage4_pilot_requests SET state=?,actual=? "
+                      "WHERE id=? AND state='CLAIMED'",(state,actual,eid))
+        if c.rowcount!=1:
+            raise RuntimeError("CLAIM_NOT_FOUND_OR_ALREADY_SETTLED")
+        if state=="COMPLETE":
+            self._execute(c,"UPDATE stage4_pilot_control SET balance=? WHERE id=1",(balance,))
