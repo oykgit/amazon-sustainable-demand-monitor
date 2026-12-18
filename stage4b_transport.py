@@ -8,6 +8,7 @@ import re
 import ssl
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 HOST = "api.keepa.com"
@@ -124,7 +125,7 @@ def parse(raw, spec):
     return actual,balance,rows
 
 
-def _exchange(spec, key):
+def _exchange(spec, key, *, deadline=None):
     """One direct HTTPS GET. Private primitive; production gate is in run_live."""
     if type(spec) is not Request or not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,256}",key):
         raise TransportError("INVALID_REQUEST_OR_CREDENTIAL")
@@ -135,6 +136,12 @@ def _exchange(spec, key):
     try:
         connection=http.client.HTTPSConnection(HOST,443,timeout=TIMEOUT,
                                                context=ssl.create_default_context())
+        if deadline is not None:
+            # Establish TLS before the final clock check so DNS/connect delay cannot
+            # initiate a new HTTP request beyond the approved dispatch deadline.
+            connection.connect()
+            if datetime.now(timezone.utc)>=deadline or time.monotonic()-started>=TIMEOUT:
+                raise TransportError("DISPATCH_WINDOW_CLOSED")
         connection.request("GET",path,headers={"Accept":"application/json",
                                                     "Accept-Encoding":"gzip",
                                                     "Connection":"close"})
