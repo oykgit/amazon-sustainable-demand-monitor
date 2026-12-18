@@ -9,6 +9,9 @@ on:
       - stage4b_transport.py
       - stage4c_pipeline.py
       - stage4c_rehearsal.py
+      - stage4_service.py
+      - app.py
+      - .github/workflows/stage4-scheduled-research.yml
       - migrations/stage4c_research.sql
       - 'tests/test_stage4*.py'
       - '.github/workflows/stage4b-offline.yml'
@@ -52,6 +55,8 @@ jobs:
         run: |
           set -o pipefail
           python -m unittest discover -s tests -p 'test_stage4*.py' -v 2>&1 | tee stage4b-tests.log
+      - name: Verify the scheduled entry is disarmed
+        run: python stage4_service.py
       - name: Produce integrated rehearsal evidence
         run: python stage4c_rehearsal.py --output stage4c-report.json
       - uses: actions/upload-artifact@v6
