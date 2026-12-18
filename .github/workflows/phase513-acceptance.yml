@@ -34,6 +34,7 @@ jobs:
       PHASE51B_TEST_PG: '1'
       PHASE51D_TEST_PG: '1'
       PHASE51G_TEST_PG: '1'
+      STAGE4B_DISPOSABLE_PG: '1'
       PHASE51_RUNTIME_TEST: '1'
       PHASE50F_STREAMLIT_RUNTIME_TEST: '1'
       PHASE51_APP_ACCESS_TOKEN: ''
@@ -70,6 +71,8 @@ jobs:
           docker exec phase43j-pg psql -v ON_ERROR_STOP=1 -U phase40f_test -d phase40f_test -c "CREATE DATABASE keepatest OWNER keepatest"
           docker exec phase43j-pg psql -v ON_ERROR_STOP=1 -U phase40f_test -d phase40f_test -c "CREATE ROLE phase50g_test WITH LOGIN PASSWORD 'disposable_ci_only'"
           docker exec phase43j-pg psql -v ON_ERROR_STOP=1 -U phase40f_test -d phase40f_test -c "CREATE DATABASE phase50g_test OWNER phase50g_test"
+          docker exec phase43j-pg psql -v ON_ERROR_STOP=1 -U phase40f_test -d phase40f_test -c "CREATE ROLE stage4test WITH LOGIN SUPERUSER PASSWORD 'stage4test'"
+          docker exec phase43j-pg psql -v ON_ERROR_STOP=1 -U phase40f_test -d phase40f_test -c "CREATE DATABASE stage4test OWNER stage4test"
       - name: Full repository regression
         shell: bash
         run: |
