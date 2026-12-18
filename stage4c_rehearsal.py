@@ -8,6 +8,7 @@ from pathlib import Path
 from phase51c_assessment import example
 from stage4b_ledger import SCHEMA
 from stage4c_pipeline import IntegratedLedger,RESEARCH_SCHEMA,rehearse,run_live_day
+from stage4_service import notification_rehearsal
 
 def main():
     parser=argparse.ArgumentParser()
@@ -40,6 +41,6 @@ def main():
         gate=run_live_day(ledger,"mock_only")
         assert gate["status"]=="LIVE_RELEASE_BLOCKED"
         args.output.write_text(json.dumps(dict(status="OFFLINE_COMMISSIONING_REHEARSAL_PASSED",
-            first=first,replay=repeat,live_gate=gate,production_writes=0,emails_sent=0),indent=2)+"\n")
+            first=first,replay=repeat,live_gate=gate,notification_rehearsal=notification_rehearsal(first["report"]),production_writes=0,emails_sent=0),indent=2)+"\n")
         print("OFFLINE_COMMISSIONING_REHEARSAL_PASSED")
 if __name__=="__main__": main()
