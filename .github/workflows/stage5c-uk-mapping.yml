@@ -1,0 +1,43 @@
+name: Stage 5C - UK category verification preparation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-mapping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Test Stage 5B and 5C offline
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p test_stage5b_uk_categories.py -v 2>&1 | tee stage5c-stage5b-regression.log
+          python -m unittest discover -s tests -p test_stage5c_uk_mapping.py -v 2>&1 | tee stage5c-tests.log
+      - name: Verify live release remains disabled
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          tree=ast.parse(Path("stage4c_pipeline.py").read_text())
+          matches=[n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="LIVE_RELEASED" for t in n.targets)]
+          assert len(matches)==1 and isinstance(matches[0],ast.Constant) and matches[0].value is False
+          print("STAGE4C_LIVE_LATCH_DISARMED")
+          PY
+      - name: Generate offline mapping evidence
+        run: python stage5c_uk_mapping.py --output stage5c-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage5c-category-mapping-evidence
+          path: |
+            stage5c-stage5b-regression.log
+            stage5c-tests.log
+            stage5c-report.json
+          if-no-files-found: warn
+          retention-days: 7
