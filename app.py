@@ -7,7 +7,6 @@ if not require_login(st):
     st.stop()
 
 from provider_readiness import readiness
-from historical_provider import preview_keepa
 from historical_evidence import analyse as analyse_historical_evidence, REQUIRED as HISTORICAL_FIELDS
 from keepa_normalizer import normalize as normalize_keepa
 from keepa_evidence_bridge import assess_keepa_payload
@@ -1017,14 +1016,10 @@ if page == 'Commercial provider readiness':
 
 if page == 'Commercial provider readiness':
     st.divider()
-    st.subheader('V1.23: Keepa one-product connection test')
-    st.caption('Optional, operator-triggered request only. Keepa may charge tokens. UK Amazon domain only; no Ireland-specific Amazon marketplace is implied. The configured request budget is not a durable cross-session quota.')
-    asin_input = st.text_input('ASIN for Keepa preview', value='B008S8RJKK', key='v123_asin')
-    if st.button('Request one Keepa product preview (may use API tokens)', key='v123_keepa'):
-        report = preview_keepa(asin_input)
-        st.json(report)
-        if report['status'] != 'PRODUCT_FOUND':
-            st.info('Check provider credentials and network opt-in if NOT_CONFIGURED; otherwise review the status without repeatedly retrying.')
+    st.subheader('External integration safeguards')
+    st.warning('Live Keepa preview retired: all future paid research requires separately approved shared-ledger budget enforcement. No live paid requests are enabled here.')
+    st.info('eBay research remains synthetic-only. Account-deletion notification processing and provider approval must be resolved before live eBay collection.')
+
 
 if page == 'Commercial provider readiness':
     st.divider()
