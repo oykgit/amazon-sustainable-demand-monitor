@@ -1,0 +1,60 @@
+name: Stage 5D - Keepa commissioning offline acceptance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  commissioning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stage5d_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      STAGE5D_LOCAL_PG: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Run existing and commissioning tests
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p test_stage5b_uk_categories.py -v 2>&1 | tee stage5d-stage5b.log
+          python -m unittest discover -s tests -p test_stage5c_uk_mapping.py -v 2>&1 | tee stage5d-stage5c.log
+          python -m unittest discover -s tests -p test_stage5d_commissioning.py -v 2>&1 | tee stage5d-tests.log
+          python -m unittest discover -s tests -p test_stage5d_postgres.py -v 2>&1 | tee stage5d-postgres.log
+      - name: Verify both existing and commissioning live latches
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          for p in ("stage4b_transport.py","stage4c_pipeline.py","stage5d_commissioning.py"):
+              t=ast.parse(Path(p).read_text())
+              v=[n.value for n in t.body if isinstance(n,ast.Assign) and any(isinstance(k,ast.Name) and k.id=="LIVE_RELEASED" for k in n.targets)]
+              assert len(v)==1 and isinstance(v[0],ast.Constant) and v[0].value is False, p
+          print("ALL_LIVE_LATCHES_DISARMED")
+          PY
+      - name: Generate evidence
+        run: python stage5d_commissioning.py --output stage5d-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage5d-commissioning-evidence
+          path: |
+            stage5d-*.log
+            stage5d-report.json
+          if-no-files-found: warn
+          retention-days: 7
