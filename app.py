@@ -108,9 +108,16 @@ if st.button('Commercial intelligence (Phase 5.0)', key='phase50f_native_nav', u
 if st.button('Integrated intelligence (Phase 5.12)', key='phase512_native_nav', use_container_width=True):
     st.session_state.v122_page = 'Integrated intelligence (Phase 5.12)'
     st.rerun()
+if st.button('Controlled UK research pilot (Stage 4)', key='stage4_native_nav', use_container_width=True):
+    st.session_state.v122_page = 'Controlled UK research pilot (Stage 4)'
+    st.rerun()
 page = st.session_state.v122_page
 st.caption(f'Current workspace: {page}')
 st.divider()
+
+if page == 'Controlled UK research pilot (Stage 4)':
+    from stage4_service import render_workspace as render_stage4_workspace
+    render_stage4_workspace(st)
 
 if page == 'Integrated intelligence (Phase 5.12)':
     from phase512_integration import render_workspace as render_integrated_workspace
