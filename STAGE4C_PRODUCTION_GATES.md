@@ -1,0 +1,8 @@
+# Stage 4C production-facing wiring
+Authorization: only disarmed migration and merge/deployment. No Keepa subscription, paid query, outgoing commercial email, orders, enabling environment flag or category/control seed.
+
+- Add scheduled GitHub Actions entry daily 11:15 UTC. No secrets passed unless explicit STAGE4_RESEARCH_ENABLED=true; immutable LIVE_RELEASED=False remains an independent gate. Separate regression/observer schedules remain unchanged. Actual unattended schedule must be observed naturally.
+- Add protected Streamlit workspace with operational aggregate view via DATABASE_READER_URL only, verified TLS and read-only transaction. No direct candidate data or provider calls, no activation controls. Migration creates empty tables and view; reader has SELECT only on this view. Ingestion cannot set campaign mode or terms.
+- Reuse existing mock notification ledger for daily/weekly accounting previews, replay suppression and uncertain delivery halt. Real production outgoing email for Stage 4 still requires authorized retention/delivery source, actual provider integration and explicit release; no live email sent.
+- Local tests 64 passing, two PostgreSQL tests await hosted run. Validate the actual migration on a temporary Neon branch; then production apply and role readback when authorized. Never replace or truncate existing evidence.
+- Keepa docs confirm monthly renewal, cancel-anytime with access to paid-period end, token bucket refill. Exact current checkout price including tax and data-retention agreement remain unverified; do not subscribe until Stage 2D natural schedule, Stage 4 schedule and commercial release gates pass.
