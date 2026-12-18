@@ -8,6 +8,11 @@ on:
       - tests/test_phase513_acceptance.py
       - .github/workflows/phase513-acceptance.yml
       - PHASE513_README.md
+      - app.py
+      - historical_provider.py
+      - provider_readiness.py
+      - tests/test_historical_provider.py
+      - COMMISSIONING_STAGE_2C1.md
 permissions:
   contents: read
 concurrency:
