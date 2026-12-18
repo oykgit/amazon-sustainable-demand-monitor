@@ -29,9 +29,11 @@ def readiness(provider, environ=None):
         'credentials_configured': credential and identity,
         'daily_request_budget': cap,
         'network_requested_by_configuration': enabled,
+        'live_collection_authorized': False,
+        'configured_budget_enforced': False,
         'network_requests': 0,
         'database_writes': 0,
         'purchases_enabled': False,
         'status': 'CONFIGURATION_READY_NOT_CONNECTED' if credential and identity and cap > 0 else 'CONFIGURATION_INCOMPLETE',
-        'note': 'No commercial API calls are implemented in V1.22. Credentials are never displayed or transmitted. No historical data is retrieved.'
+        'note': 'Configuration only. Legacy Keepa preview is retired. The configured budget is not an enforced shared quota. No credentials are displayed or transmitted; no historical data is retrieved.'
     }
