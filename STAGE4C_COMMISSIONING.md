@@ -1,0 +1,20 @@
+# Stage 4C — integrated commissioning (offline; release on hold)
+2026-12-18. Stage 4A–4B draft PR #4. No subscription, production write, deployment or provider traffic.
+
+## Implemented
+- One shared atomic ledger selects the next approved Finder category/page and oldest pending candidate batch (up to 10); duplicate ASINs are not re-retrieved, including missing products. Acquisition and settlement share one transaction with normalized candidate/assessment persistence. Uncertain cost, crash, overrun and replay remain fail-closed.
+- Real-provider path is hard-disarmed; no route, scheduled workflow or environment setting turns it on. The prior transport entry cannot bypass integrated selection. Recheck DB clock, campaign/retention deadlines and daily boundary before transport; after TLS connection recheck expiry before sending. DNS absolute wall-clock timeout remains a production verification item.
+- Existing history assessment computes 12 complete calendar months of observed change points; no invented sales, continuous coverage or price/rank interpolation. Product classification is unverified, so no commercial eligibility, even for complete history. No issued supplier quote, fees, tax or profitability claims; verified inputs are still required. Raw response body is never persisted; source digest and derived assessments are kept separately from earlier synthetic evidence.
+- Daily/campaign report and weekly current-snapshot preview from settled DB rows, labeled simulation or unverified provider data. No email, live Streamlit integration, or profitable opportunity alert. Data withheld on expiry; actual retention/deletion including DB backup policy remains a separate approved operation.
+- Reviewed migration adds dedicated Stage 4 tables and restrictive grants for monitor_ingestion, no seeded control or category values and no reader/delivery grants. Test in disposable PostgreSQL first; do NOT apply on production without separate approval. In particular no role permission to activate the campaign or edit terms.
+- Read-only Neon check: production prior ledger and evidence table exist, both 0 rows; non-superuser/non-createdb/non-createrole ingestion, reader and delivery roles exist. New Stage 4 control/request tables absent, as expected. Production role grants for new tables cannot be validated until approved migration.
+
+## Gates remaining before real subscription/activation
+1. Stage 2D natural Cloudflare scheduled regression/observer evidence pending next due date 2026-12-19, 07:23/10:43 UTC; don't substitute manual dispatch.
+2. Owner-approved Keepa actual API billing total incl tax, cancellation date, data-use/retention/deletion terms including derived data, category IDs, precise Finder ceiling, and dedicated credential; cannot verify from public endpoint docs alone. Price/retention terms not confirmed.
+3. Approve a production migration separately, test on isolated Neon branch, verify exact grants and production role identities; configure restricted data retention cleanup with policy evidence and no commercial data leaving approved boundary. Neither configured nor performed.
+4. Approval to merge/deploy draft, verify safe disarmed Render and authenticated dashboard; connect authenticated report and scheduled research entry (separate from regression jobs), validate notification preview, dedup and failure recovery. No provider calls until separate explicit activation. Supervised initial probe then reconcile charges and actual history before automatic continuation.
+5. The 30-day pilot has no financial guarantee; all real candidate promotion still requires independent non-ingestible/compliance and sourcing/fee evidence. No orders or auto-purchase.
+
+## Local verification
+58 passed, 2 PostgreSQL-only cases skipped locally. Separate hosted test uses a disposable PostgreSQL 16 container, validates migration and least-privilege execution and concurrent claims. Await run result and inspect evidence. No production config or files are changed by the workflow.
