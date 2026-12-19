@@ -1,0 +1,31 @@
+name: Stage 5P - Daily operational email
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '12 9 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: stage5p-email
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main' && vars.STAGE5P_EMAIL_ENABLED == 'true' && vars.STAGE5P_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STAGE5P_EMAIL_ENABLED: 'true'
+      STAGE5P_RETENTION_ENABLED: 'true'
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      BREVO_SENDER_EMAIL: ${{ secrets.BREVO_SENDER_EMAIL }}
+      REPORT_RECIPIENT_EMAIL: ${{ secrets.REPORT_RECIPIENT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python stage5p_operations.py --mode email
