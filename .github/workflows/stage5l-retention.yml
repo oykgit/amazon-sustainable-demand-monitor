@@ -1,0 +1,27 @@
+name: Stage 5L - Private recovery retention purge
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '9,24,39,54 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: stage5l-retention
+  cancel-in-progress: false
+jobs:
+  purge:
+    if: github.ref == 'refs/heads/main' && vars.STAGE5L_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STAGE5L_RETENTION_ENABLED: 'true'
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python stage5l_evidence_settlement.py --mode purge
