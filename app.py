@@ -49,7 +49,7 @@ from free_sources import (RANK_FIELDS,TREND_FIELDS,import_rank_snapshots,rank_su
 
 st.title('📦 Amazon Sustainable Demand Monitor')
 st.caption('V2.0 repair • demand intelligence & profitability scenarios • UK & Ireland • No orders or purchases')
-st.warning('No live Amazon API. Free catalogue lookups do not establish Amazon sales or prices. Scheduled collection runs only when you configure an authorised CSV feed in GitHub Actions. Amazon sales volumes are NOT known. No purchase recommendations from rankings or search interest alone.')
+st.warning('No live Amazon API. Free catalogue lookups do not establish Amazon sales or prices. Legacy scheduled CSV collection requires an authorised feed. The separate Stage 5P UK Keepa workflow requires a bounded campaign authorization. Amazon sales volumes are NOT known. No purchase recommendations from rankings or search interest alone.')
 NAVIGATION = [
     'Overview', '12-month research', 'Amazon rank snapshots', 'External search interest',
     'Stored observations', 'Data readiness', 'Product catalogue', 'Free data integration', 'Demand intelligence',
@@ -111,9 +111,16 @@ if st.button('Integrated intelligence (Phase 5.12)', key='phase512_native_nav', 
 if st.button('Controlled UK research pilot (Stage 4)', key='stage4_native_nav', use_container_width=True):
     st.session_state.v122_page = 'Controlled UK research pilot (Stage 4)'
     st.rerun()
+if st.button('Automated UK research (Stage 5P)', key='stage5p_native_nav', use_container_width=True):
+    st.session_state.v122_page = 'Automated UK research (Stage 5P)'
+    st.rerun()
 page = st.session_state.v122_page
 st.caption(f'Current workspace: {page}')
 st.divider()
+
+if page == 'Automated UK research (Stage 5P)':
+    from stage5p_operations import render_workspace as render_stage5p_workspace
+    render_stage5p_workspace(st)
 
 if page == 'Controlled UK research pilot (Stage 4)':
     from stage4_service import render_workspace as render_stage4_workspace
@@ -1104,3 +1111,4 @@ if page == 'Commercial provider readiness':
                                'v126_keepa_evidence.json', 'application/json', key='v126_download')
         except (ValueError, UnicodeError, TypeError) as exc:
             st.error(f'V1.26 analysis failed: {exc}. No database writes.')
+
