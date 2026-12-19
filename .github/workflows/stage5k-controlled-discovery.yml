@@ -1,0 +1,36 @@
+name: Stage 5K - Controlled native category discovery
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: stage5k-discovery
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/main' && inputs.approval == 'AUTHORIZE_UP_TO_SIX_KEEPA_DISCOVERY_REQUESTS' && vars.STAGE5K_DISCOVERY_ENABLED == 'true' && vars.STAGE5K_RETENTION_ENABLED == 'true' && vars.STAGE5I_BATCH_ENABLED == 'false' && vars.STAGE5G_ROOT_ENABLED == 'false' && vars.STAGE5E_CATEGORY_ENABLED == 'false' && vars.STAGE5E_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGE5K_DISCOVERY_ENABLED: 'true'
+      STAGE5K_APPROVAL: AUTHORIZE_UP_TO_SIX_KEEPA_DISCOVERY_REQUESTS
+      STAGE5K_RETENTION_ENABLED: 'true'
+      STAGE5I_BATCH_ENABLED: 'false'
+      STAGE5G_ROOT_ENABLED: 'false'
+      STAGE5E_CATEGORY_ENABLED: 'false'
+      STAGE5E_RETENTION_ENABLED: 'true'
+      STAGE5D_KEEPA_API_KEY: ${{ secrets.STAGE5D_KEEPA_API_KEY }}
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python stage5k_live_discovery.py --mode live
