@@ -1,0 +1,43 @@
+name: Expanded UK discovery - offline and disposable PostgreSQL
+on:
+  push:
+    branches: [expanded-uk-discovery-integration]
+    paths:
+      - 'expanded_*.py'
+      - 'stage5p_operations.py'
+      - 'sql/expanded_uk_campaign.sql'
+      - 'tests/test_expanded*.py'
+      - '.github/workflows/expanded-uk-offline-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expanded_uk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - run: |
+          python -m unittest discover -s tests -p 'test_broad_discovery_plan.py' -v
+          python -m unittest discover -s tests -p 'test_expanded*.py' -v
+          python -m unittest discover -s tests -p 'test_stage5p_operations.py' -v
+          python -m unittest discover -s tests -p 'test_stage5o_product_discovery.py' -v
+        env:
+          EXPANDED_LOCAL_PG: '1'

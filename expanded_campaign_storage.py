@@ -1,0 +1,31 @@
+"""Candidate database adapter; not connected by any live entrypoint."""
+import json
+from datetime import datetime
+from stage5d_commissioning import PostgresLedger
+
+class Ledger(PostgresLedger):
+    def __init__(self,connect):
+        super().__init__(connect)
+        self.day=None
+    def claim(self):
+        value=self._call("SELECT expanded_uk.claim()")
+        if value is None:return None
+        self.day=datetime.fromisoformat(value["day"]).date()
+        return dict(campaign_day=value["campaign_day"],deadline=datetime.fromisoformat(value["deadline"]))
+    def authorize_send(self,step,cost):
+        return self._call("SELECT expanded_uk.authorize_send(%s,%s,%s)",(self.day,step,cost)) is True
+    def settle(self,step,actual,accepted):
+        return self._call("SELECT expanded_uk.settle(%s,%s,%s,%s,%s)",(self.day,step,actual,accepted,"ENVELOPE_ACCEPTED" if accepted else "RESPONSE_REJECTED")) is True
+    def block(self):
+        return self._call("SELECT expanded_uk.block(%s)",(self.day,)) is True
+    def finish(self,rows):
+        return self._call("SELECT expanded_uk.finish(%s,%s::jsonb)",(self.day,json.dumps(rows,separators=(",",":")))) is True
+    def purge(self):
+        return self._call("SELECT expanded_uk.purge()")
+    def email_claim(self):
+        return self._call("SELECT expanded_uk.email_claim()")
+    def email_settle(self,day,accepted):
+        return self._call("SELECT expanded_uk.email_settle(%s,%s)",(day,accepted)) is True
+
+def read_dashboard(connect):
+    return PostgresLedger(connect)._call("SELECT expanded_uk.dashboard()")

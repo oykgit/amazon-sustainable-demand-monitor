@@ -1,9 +1,16 @@
-# Expanded UK integration checkpoint
+# Expanded UK production integration (development branch)
 
-Offline only. The existing Stage 5P campaign is not extended. No production policy, Neon schema, provider transport, email job or retention setting has changed.
+The completed Stage 5P campaign is not extended. No production Neon schema, provider transport, email job or retention setting has changed. The new live entrypoint is hard-disabled. No Keepa calls or emails were made.
 
-The planner and synthetic rehearsal cover 49 internal search families, seven per day, including seven non-ingestible pet accessory families. Maximum per day: 70 selected ASINs, 19 requests and 140 estimated tokens. Maximum over seven days: 490 screens, 133 requests and 980 estimated tokens. These are bounds, not actual usage. Search and detail fixture accounting checks exact expected tokens, identity and duplicate/missing detail cases. Per-family counts are aggregated; raw products are not returned. New family eligibility remains held; successful fixtures do not establish demand, compliance or commercial opportunities.
+## Implemented
+- 49 internal search families, seven per day, including seven non-ingestible pet accessory families.
+- Conservative title/category identity and risk screening for every family; some materials and intended uses remain held, including direct animal contact accessories pending safety review. Exact provider category labels still require live validation. No ingestibles.
+- Reuse of the Stage 5P 365-day sales-rank and price history method: preliminary demand proxy only, not verified sales or profitability.
+- Sequential bounded runner: immutable daily plan, permit before transport, no retry after uncertain results, strict token and response identity checks, daily deduplication and private evidence rows only.
+- Draft additive disarmed PostgreSQL migration, restricted ingestion/reader roles, seven UTC days, per-request reservation and settlement, 2-hour evidence expiry, coverage dashboard queries, no-retry email outbox, and aggregate-only email formatter. Provider-derived evidence is not stored indefinitely.
+- Offline fixtures and disposable PostgreSQL integration tests. Locally 76 tests passed and 7 PostgreSQL tests were skipped (no local server). Branch CI uses disposable PostgreSQL and no production credentials.
 
-Run the offline tests with `python -m unittest discover -s tests -p 'test_broad_discovery_plan.py'` and `python -m unittest discover -s tests -p 'test_expanded_discovery_integration.py'`. Nineteen tests passed locally.
+Daily maximum: 70 selected ASINs, 19 requests and 140 estimated tokens. Weekly maximum: 490 screens, 133 requests and 980 estimated tokens. Counts are bounds, not actual usage; ASINs may repeat across different days.
 
-Before a new live campaign: implement and test the family-specific safety/identity rules (including pet products and no ingestibles), historical screening reuse, provider request validation, permanent atomic daily/campaign reservations and no-retry settlement, expiry/purge, reporting and scheduled execution. Validate the existing provider contract and terms for this broader scope; independently test Neon integration on non-production data. Only after explicit authorization install the permanent schema and arm a new bounded campaign. No prior approval is reused.
+## Before live release
+Obtain passing isolated PostgreSQL evidence, review the broader Keepa contract/terms and category metadata, complete the allowed provider transport integration and authenticated dashboard/scheduler wiring, and verify prior retention gates. Then request explicit authorization for the production Neon schema and a fresh bounded campaign. No prior approval is reused. No supplier, fees, tax, safety or IP verification has been automated by this change.

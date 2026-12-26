@@ -49,6 +49,10 @@ def identity_code(p,family):
 def screen(p,family,now):
     code=identity_code(p,family)
     if code:return hold(family,code)
+    return historical_screen(p,family,now)
+
+def historical_screen(p,family,now):
+    """Shared historical method; caller MUST first validate identity and safety."""
     # Preserve the 5O historical method, separately from the granular identity assessment.
     try:
         start=now-365*1440
@@ -263,3 +267,4 @@ if __name__=="__main__":
     result={"live":run_live,"purge":purge,"email":run_email}[a.mode]()
     print(result)
     raise SystemExit(0 if result in (SUCCESS,PURGED,EMAIL_SUCCESS,"CLAIM_BLOCKED","EMAIL_NOT_CLAIMED") else 1)
+
