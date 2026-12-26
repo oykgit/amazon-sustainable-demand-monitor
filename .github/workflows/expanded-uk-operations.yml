@@ -6,8 +6,12 @@ on:
         type: choice
         options: [purge, live, email]
         required: true
-  # Proposed UTC schedules after release review: purge every 15 minutes,
-  # discovery 13:17, email 14:09. No schedule is enabled in this draft.
+  # Seven campaign dates only; the database additionally enforces year and expiry.
+  schedule:
+    - cron: '17 13 27-31 12 *'
+    - cron: '17 13 1-2 1 *'
+    - cron: '9 14 27-31 12 *'
+    - cron: '9 14 1-2 1 *'
 permissions:
   contents: read
 concurrency:
@@ -15,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   purge:
-    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_RETENTION_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'purge'
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RETENTION_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'purge'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -31,7 +35,7 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
       - run: python expanded_campaign_operations.py --mode purge
   discovery:
-    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_DISCOVERY_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'live'
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_DISCOVERY_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'live') || (github.event_name == 'schedule' && (github.event.schedule == '17 13 27-31 12 *' || github.event.schedule == '17 13 1-2 1 *')))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -74,7 +78,7 @@ jobs:
           python expanded_campaign_operations.py --mode purge | grep -Fx EXPANDED_RETENTION_CHECKED
       - run: python expanded_campaign_operations.py --mode live
   email:
-    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_EMAIL_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'email'
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_EMAIL_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'email') || (github.event_name == 'schedule' && (github.event.schedule == '9 14 27-31 12 *' || github.event.schedule == '9 14 1-2 1 *')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

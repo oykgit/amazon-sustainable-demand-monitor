@@ -9,7 +9,7 @@ import expanded_discovery_screen as screening
 
 SUCCESS = "EXPANDED_PRIVATE_SCREEN_COMPLETE"
 BLOCKED = "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
-LIVE_RELEASED = False
+LIVE_RELEASED = True
 
 def integer(value, lo=0, hi=2147483647):
     return type(value) is int and lo <= value <= hi
@@ -34,7 +34,7 @@ def valid_details(data, ids):
     return True
 
 def execute(ledger, fetch, now=None):
-    """Injected offline fixtures only; no real client or credential access."""
+    """Execute a bounded ledger-backed campaign using an injected transport."""
     try:
         claim = ledger.claim()
     except Exception:

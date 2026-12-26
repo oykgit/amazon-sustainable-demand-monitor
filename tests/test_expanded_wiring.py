@@ -6,14 +6,22 @@ import expanded_campaign_transport as t
 import expanded_campaign_operations as ops
 
 class Wiring(unittest.TestCase):
-    def test_hard_disarmed(self):
-        e={"EXPANDED_UK_DISCOVERY_ENABLED":"true","EXPANDED_UK_APPROVAL":ops.APPROVAL,
-           "EXPANDED_UK_EMAIL_ENABLED":"true","EXPANDED_UK_RETENTION_ENABLED":"true"}
-        with patch.object(ops,"connection",side_effect=AssertionError("no connection")):
-            self.assertEqual(ops.run_live(e),"EXPANDED_LIVE_NOT_RELEASED")
-            self.assertEqual(ops.purge(e),"EXPANDED_RETENTION_NOT_RELEASED")
-            self.assertEqual(ops.run_email(e),"EXPANDED_EMAIL_NOT_RELEASED")
+    def test_release_gates_fail_closed(self):
+        with patch.object(ops,"connection",side_effect=AssertionError("no connection")) as connect:
+            self.assertEqual(ops.run_live({}),"DISARMED")
+            self.assertEqual(ops.purge({}),"DISARMED")
+            self.assertEqual(ops.run_email({}),"DISARMED")
             self.assertIsNone(ops.dashboard({}))
+            e={"EXPANDED_UK_DISCOVERY_ENABLED":"true","EXPANDED_UK_APPROVAL":ops.APPROVAL,
+               "EXPANDED_UK_EMAIL_ENABLED":"true","EXPANDED_UK_RETENTION_ENABLED":"true"}
+            self.assertEqual(ops.run_live(e),"DISARMED")
+            self.assertEqual(ops.run_email(e),"EMAIL_CONFIGURATION_REQUIRED")
+            connect.assert_not_called()
+    def test_purge_released_without_provider_credentials(self):
+        with patch.object(ops,"connection"), patch.object(ops,"Ledger") as ledger:
+            ledger.return_value.purge.return_value=0
+            self.assertEqual(ops.purge({"EXPANDED_UK_RETENTION_ENABLED":"true"}),"EXPANDED_RETENTION_CHECKED")
+            ledger.return_value.purge.assert_called_once()
     def test_allowlist(self):
         for day in range(1,8):
             for r in plan.search_plan(day):

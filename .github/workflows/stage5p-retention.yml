@@ -10,11 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   purge:
-    if: github.ref == 'refs/heads/main' && vars.STAGE5P_RETENTION_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && (vars.STAGE5P_RETENTION_ENABLED == 'true' || vars.EXPANDED_UK_RETENTION_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      STAGE5P_RETENTION_ENABLED: 'true'
+      STAGE5P_RETENTION_ENABLED: ${{ vars.STAGE5P_RETENTION_ENABLED }}
+      EXPANDED_UK_RETENTION_ENABLED: ${{ vars.EXPANDED_UK_RETENTION_ENABLED }}
       STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
     steps:
       - uses: actions/checkout@v5
@@ -24,4 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
-      - run: python stage5p_operations.py --mode purge
+      - if: vars.STAGE5P_RETENTION_ENABLED == 'true'
+        run: python stage5p_operations.py --mode purge
+      - if: always() && vars.EXPANDED_UK_RETENTION_ENABLED == 'true'
+        run: python expanded_campaign_operations.py --mode purge

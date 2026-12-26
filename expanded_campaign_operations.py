@@ -1,4 +1,4 @@
-"""Candidate production wiring; hard-disarmed until explicit release review."""
+"""Released production wiring; gated by explicit configuration and database policy."""
 import argparse
 import os
 from expanded_campaign import execute,LIVE_RELEASED
@@ -8,8 +8,8 @@ from expanded_campaign_reporting import send_daily
 from stage5p_operations import connection
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
-RETENTION_RELEASED=False
-EMAIL_RELEASED=False
+RETENTION_RELEASED=True
+EMAIL_RELEASED=True
 OLDER_DISABLED=("STAGE5P_DISCOVERY_ENABLED","STAGE5O_DISCOVERY_ENABLED","STAGE5N_DISCOVERY_ENABLED",
                 "STAGE5L_DISCOVERY_ENABLED","STAGE5K_DISCOVERY_ENABLED","STAGE5I_BATCH_ENABLED",
                 "STAGE5G_ROOT_ENABLED","STAGE5E_CATEGORY_ENABLED")
