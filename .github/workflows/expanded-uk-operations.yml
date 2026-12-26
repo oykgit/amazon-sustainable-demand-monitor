@@ -1,0 +1,96 @@
+name: Expanded UK research - bounded operations
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [purge, live, email]
+        required: true
+  # Proposed UTC schedules after release review: purge every 15 minutes,
+  # discovery 13:17, email 14:09. No schedule is enabled in this draft.
+permissions:
+  contents: read
+concurrency:
+  group: expanded-uk-permanent-operations
+  cancel-in-progress: false
+jobs:
+  purge:
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_RETENTION_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'purge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPANDED_UK_RETENTION_ENABLED: ${{ vars.EXPANDED_UK_RETENTION_ENABLED }}
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python expanded_campaign_operations.py --mode purge
+  discovery:
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_DISCOVERY_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'live'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPANDED_UK_DISCOVERY_ENABLED: ${{ vars.EXPANDED_UK_DISCOVERY_ENABLED }}
+      EXPANDED_UK_RETENTION_ENABLED: ${{ vars.EXPANDED_UK_RETENTION_ENABLED }}
+      EXPANDED_UK_APPROVAL: ${{ vars.EXPANDED_UK_APPROVAL }}
+      STAGE5D_KEEPA_API_KEY: ${{ secrets.STAGE5D_KEEPA_API_KEY }}
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+      STAGE5P_DISCOVERY_ENABLED: ${{ vars.STAGE5P_DISCOVERY_ENABLED }}
+      STAGE5O_DISCOVERY_ENABLED: ${{ vars.STAGE5O_DISCOVERY_ENABLED }}
+      STAGE5N_DISCOVERY_ENABLED: ${{ vars.STAGE5N_DISCOVERY_ENABLED }}
+      STAGE5L_DISCOVERY_ENABLED: ${{ vars.STAGE5L_DISCOVERY_ENABLED }}
+      STAGE5K_DISCOVERY_ENABLED: ${{ vars.STAGE5K_DISCOVERY_ENABLED }}
+      STAGE5I_BATCH_ENABLED: ${{ vars.STAGE5I_BATCH_ENABLED }}
+      STAGE5G_ROOT_ENABLED: ${{ vars.STAGE5G_ROOT_ENABLED }}
+      STAGE5E_CATEGORY_ENABLED: ${{ vars.STAGE5E_CATEGORY_ENABLED }}
+      STAGE5P_RETENTION_ENABLED: ${{ vars.STAGE5P_RETENTION_ENABLED }}
+      STAGE5O_RETENTION_ENABLED: ${{ vars.STAGE5O_RETENTION_ENABLED }}
+      STAGE5N_RETENTION_ENABLED: ${{ vars.STAGE5N_RETENTION_ENABLED }}
+      STAGE5L_RETENTION_ENABLED: ${{ vars.STAGE5L_RETENTION_ENABLED }}
+      STAGE5K_RETENTION_ENABLED: ${{ vars.STAGE5K_RETENTION_ENABLED }}
+      STAGE5E_RETENTION_ENABLED: ${{ vars.STAGE5E_RETENTION_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - name: Confirm independent retention before any paid requests
+        run: |
+          set -euo pipefail
+          python stage5e_activation.py --mode purge | grep -Fx PRIVATE_RETENTION_CHECKED
+          python stage5k_live_discovery.py --mode purge | grep -Fx NATIVE_DISCOVERY_RETENTION_CHECKED
+          python stage5l_evidence_settlement.py --mode purge | grep -Fx STAGE5L_RETENTION_CHECKED
+          python stage5n_category_validation.py --mode purge | grep -Fx STAGE5N_RETENTION_CHECKED
+          python stage5o_product_discovery.py --mode purge | grep -Fx STAGE5O_RETENTION_CHECKED
+          python stage5p_operations.py --mode purge | grep -Fx STAGE5P_RETENTION_CHECKED
+          python expanded_campaign_operations.py --mode purge | grep -Fx EXPANDED_RETENTION_CHECKED
+      - run: python expanded_campaign_operations.py --mode live
+  email:
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_EMAIL_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'email'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPANDED_UK_EMAIL_ENABLED: ${{ vars.EXPANDED_UK_EMAIL_ENABLED }}
+      EXPANDED_UK_RETENTION_ENABLED: ${{ vars.EXPANDED_UK_RETENTION_ENABLED }}
+      STAGE5P_EMAIL_ENABLED: ${{ vars.STAGE5P_EMAIL_ENABLED }}
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      BREVO_SENDER_EMAIL: ${{ secrets.BREVO_SENDER_EMAIL }}
+      REPORT_RECIPIENT_EMAIL: ${{ secrets.REPORT_RECIPIENT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python expanded_campaign_operations.py --mode email

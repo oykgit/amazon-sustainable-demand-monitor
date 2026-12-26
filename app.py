@@ -114,9 +114,16 @@ if st.button('Controlled UK research pilot (Stage 4)', key='stage4_native_nav', 
 if st.button('Automated UK research (Stage 5P)', key='stage5p_native_nav', use_container_width=True):
     st.session_state.v122_page = 'Automated UK research (Stage 5P)'
     st.rerun()
+if st.button('Expanded UK automated research', key='expanded_uk_native_nav', use_container_width=True):
+    st.session_state.v122_page = 'Expanded UK automated research'
+    st.rerun()
 page = st.session_state.v122_page
 st.caption(f'Current workspace: {page}')
 st.divider()
+
+if page == 'Expanded UK automated research':
+    from expanded_campaign_operations import render_workspace as render_expanded_workspace
+    render_expanded_workspace(st)
 
 if page == 'Automated UK research (Stage 5P)':
     from stage5p_operations import render_workspace as render_stage5p_workspace

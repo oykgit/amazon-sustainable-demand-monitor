@@ -7,11 +7,13 @@ class Ledger(PostgresLedger):
     def __init__(self,connect):
         super().__init__(connect)
         self.day=None
+        self.campaign_day=None
     def claim(self):
         value=self._call("SELECT expanded_uk.claim()")
         if value is None:return None
         self.day=datetime.fromisoformat(value["day"]).date()
-        return dict(campaign_day=value["campaign_day"],deadline=datetime.fromisoformat(value["deadline"]))
+        self.campaign_day=value["campaign_day"]
+        return dict(campaign_day=self.campaign_day,deadline=datetime.fromisoformat(value["deadline"]))
     def authorize_send(self,step,cost):
         return self._call("SELECT expanded_uk.authorize_send(%s,%s,%s)",(self.day,step,cost)) is True
     def settle(self,step,actual,accepted):

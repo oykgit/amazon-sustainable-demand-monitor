@@ -1,0 +1,92 @@
+"""Candidate production wiring; hard-disarmed until explicit release review."""
+import argparse
+import os
+from expanded_campaign import execute,LIVE_RELEASED
+from expanded_campaign_storage import Ledger,read_dashboard
+from expanded_campaign_transport import exchange
+from expanded_campaign_reporting import send_daily
+from stage5p_operations import connection
+
+APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
+RETENTION_RELEASED=False
+EMAIL_RELEASED=False
+OLDER_DISABLED=("STAGE5P_DISCOVERY_ENABLED","STAGE5O_DISCOVERY_ENABLED","STAGE5N_DISCOVERY_ENABLED",
+                "STAGE5L_DISCOVERY_ENABLED","STAGE5K_DISCOVERY_ENABLED","STAGE5I_BATCH_ENABLED",
+                "STAGE5G_ROOT_ENABLED","STAGE5E_CATEGORY_ENABLED")
+RETENTION_REQUIRED=tuple(f"STAGE5{x}_RETENTION_ENABLED" for x in ("E","K","L","N","O","P"))
+def run_live(env=None):
+    if not LIVE_RELEASED:return "EXPANDED_LIVE_NOT_RELEASED"
+    e=os.environ if env is None else env
+    if (e.get("EXPANDED_UK_DISCOVERY_ENABLED")!="true" or e.get("EXPANDED_UK_APPROVAL")!=APPROVAL
+            or e.get("EXPANDED_UK_RETENTION_ENABLED")!="true"
+            or any(e.get(k)!="false" for k in OLDER_DISABLED)
+            or any(e.get(k)!="true" for k in RETENTION_REQUIRED)):
+        return "DISARMED"
+    key=e.get("STAGE5D_KEEPA_API_KEY")
+    if not key or not e.get("STAGE5D_LEDGER_URL"):return "CONFIGURATION_REQUIRED"
+    try:
+        ledger=Ledger(connection(e))
+        # Claim fixes the campaign day; transport permits only that day's terms.
+        def fetch(request,deadline,gate):
+            return exchange(request,key,deadline,gate,ledger.campaign_day)
+        return execute(ledger,fetch)
+    except Exception:return "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
+
+def purge(env=None):
+    if not RETENTION_RELEASED:return "EXPANDED_RETENTION_NOT_RELEASED"
+    e=os.environ if env is None else env
+    if e.get("EXPANDED_UK_RETENTION_ENABLED")!="true":return "DISARMED"
+    try:
+        result=Ledger(connection(e)).purge()
+        return "EXPANDED_RETENTION_CHECKED" if type(result) is int and result>=0 else "RETENTION_REVIEW_REQUIRED"
+    except Exception:return "RETENTION_REVIEW_REQUIRED"
+
+def run_email(env=None):
+    if not EMAIL_RELEASED:return "EXPANDED_EMAIL_NOT_RELEASED"
+    e=os.environ if env is None else env
+    if e.get("EXPANDED_UK_EMAIL_ENABLED")!="true" or e.get("EXPANDED_UK_RETENTION_ENABLED")!="true":return "DISARMED"
+    if (e.get("STAGE5P_EMAIL_ENABLED")!="false" or not e.get("BREVO_API_KEY")
+            or not e.get("BREVO_SENDER_EMAIL")
+            or e.get("REPORT_RECIPIENT_EMAIL","").strip().casefold()!="smartproductmonitor@gmail.com"):
+        return "EMAIL_CONFIGURATION_REQUIRED"
+    try:
+        from brevo_reporting import send_report
+        return send_daily(Ledger(connection(e)),send_report,e)
+    except Exception:return "EMAIL_UNCONFIRMED_NO_RETRY"
+
+def dashboard(env=None):
+    # Reader only; no fallback to owner/ingestion. Uninstalled schema fails closed.
+    e=os.environ if env is None else env
+    if e.get("EXPANDED_UK_DASHBOARD_ENABLED")!="true":return None
+    try:return read_dashboard(connection(e,"DATABASE_READER_URL","monitor_reader"))
+    except Exception:return None
+
+def render_workspace(st):
+    st.header("Expanded UK automated research")
+    st.caption("49 internal search families, including non-ingestible pet accessories. Research only.")
+    data=dashboard()
+    if not isinstance(data,dict):
+        st.info("Expanded campaign not available or not enabled. No provider request was made.")
+        return
+    st.write("Campaign:",data.get("policy_state","UNKNOWN"))
+    st.write("Authorization expires (UTC):",data.get("ends_at"))
+    cols=st.columns(3)
+    for col,label,key in zip(cols,("Runs reserved","Known charged tokens","Verified opportunities"),("runs","known_tokens","verified_opportunities")):
+        col.metric(label,data.get(key,0))
+    st.write("Daily accounting")
+    st.dataframe(data.get("history",[]),use_container_width=True,hide_index=True)
+    st.write("Search coverage (family and accepted response)")
+    st.dataframe(data.get("search_coverage",[]),use_container_width=True,hide_index=True)
+    st.write("Current private product screens (expire within two hours)")
+    st.caption("Refresh to recheck expiry. Previous rendered rows may remain until refresh.")
+    st.dataframe(data.get("evidence",[]),use_container_width=True,hide_index=True)
+    st.warning("Preliminary rank signals are not actual sales. Supplier, fees, tax, safety and IP verification are not automated. No purchasing instruction.")
+    st.write("Email accounting",data.get("email",[]))
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--mode",required=True,choices=("live","purge","email"))
+    a=p.parse_args()
+    result={"live":run_live,"purge":purge,"email":run_email}[a.mode]()
+    print(result)
+    raise SystemExit(0 if result in ("EXPANDED_PRIVATE_SCREEN_COMPLETE","EXPANDED_RETENTION_CHECKED","EMAIL_ACCEPTED","CLAIM_BLOCKED","EMAIL_NOT_CLAIMED") else 1)
