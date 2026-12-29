@@ -4,8 +4,12 @@ on:
     inputs:
       mode:
         type: choice
-        options: [purge, live, email]
+        options: [purge, live, email, recover]
         required: true
+      recovery_day:
+        description: UTC day for bounded backup dispatch (YYYY-MM-DD)
+        type: string
+        required: false
   # Seven campaign dates only; the database additionally enforces year and expiry.
   schedule:
     - cron: '17 13 27-31 12 *'
@@ -35,7 +39,7 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
       - run: python expanded_campaign_operations.py --mode purge
   discovery:
-    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_DISCOVERY_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'live') || (github.event_name == 'schedule' && (github.event.schedule == '17 13 27-31 12 *' || github.event.schedule == '17 13 1-2 1 *')))
+    if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_DISCOVERY_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.mode == 'live' || inputs.mode == 'recover')) || (github.event_name == 'schedule' && (github.event.schedule == '17 13 27-31 12 *' || github.event.schedule == '17 13 1-2 1 *')))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -66,6 +70,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - name: Verify dated recovery dispatch
+        if: inputs.mode == 'recover'
+        env:
+          RECOVERY_DAY: ${{ inputs.recovery_day }}
+        run: python expanded_recovery_gate.py
       - name: Confirm independent retention before any paid requests
         run: |
           set -euo pipefail
@@ -76,7 +85,27 @@ jobs:
           python stage5o_product_discovery.py --mode purge | grep -Fx STAGE5O_RETENTION_CHECKED
           python stage5p_operations.py --mode purge | grep -Fx STAGE5P_RETENTION_CHECKED
           python expanded_campaign_operations.py --mode purge | grep -Fx EXPANDED_RETENTION_CHECKED
-      - run: python expanded_campaign_operations.py --mode live
+      - name: Run bounded discovery
+        env:
+          RECOVERY_DAY: ${{ inputs.recovery_day }}
+          REQUEST_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          if [ "$REQUEST_MODE" = recover ]; then python expanded_recovery_gate.py; fi
+          python expanded_campaign_operations.py --mode live
+      - name: Recover daily email only within its intended UTC day
+        if: inputs.mode == 'recover' && vars.EXPANDED_UK_EMAIL_ENABLED == 'true'
+        env:
+          RECOVERY_DAY: ${{ inputs.recovery_day }}
+          EXPANDED_UK_EMAIL_ENABLED: ${{ vars.EXPANDED_UK_EMAIL_ENABLED }}
+          STAGE5P_EMAIL_ENABLED: ${{ vars.STAGE5P_EMAIL_ENABLED }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_SENDER_EMAIL: ${{ secrets.BREVO_SENDER_EMAIL }}
+          REPORT_RECIPIENT_EMAIL: ${{ secrets.REPORT_RECIPIENT_EMAIL }}
+        run: |
+          set -euo pipefail
+          python expanded_recovery_gate.py
+          python expanded_campaign_operations.py --mode email
   email:
     if: github.ref == 'refs/heads/main' && vars.EXPANDED_UK_RELEASED == 'true' && vars.EXPANDED_UK_EMAIL_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'email') || (github.event_name == 'schedule' && (github.event.schedule == '9 14 27-31 12 *' || github.event.schedule == '9 14 1-2 1 *')))
     runs-on: ubuntu-latest
