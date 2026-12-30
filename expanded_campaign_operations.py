@@ -7,6 +7,7 @@ from expanded_campaign_transport import exchange
 from expanded_campaign_reporting import send_daily
 from stage5p_operations import connection
 from expanded_screening_audit import visible_audit
+from expanded_commercial_live import analyse
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
 RETENTION_RELEASED=True
@@ -92,6 +93,21 @@ def render_workspace(st):
     else:
         st.info("Outcome breakdown unavailable or no currently visible evidence. Expired evidence cannot be reconstructed.")
     st.dataframe(evidence,use_container_width=True,hide_index=True)
+    st.subheader("Commercial research queue")
+    try:
+        commercial=analyse(evidence)
+    except (ValueError,TypeError,KeyError):
+        commercial=None
+    if commercial is None:
+        st.info("Commercial research queue unavailable: evidence validation failed.")
+    elif commercial["research_queue"]:
+        st.caption("Ranked research priorities only: listing-level offer counts and indicative sourcing-cost ceilings, not verified profits or recommendations.")
+        st.dataframe(commercial["research_queue"],use_container_width=True,hide_index=True)
+    elif commercial["commercial_state"]=="NO_PRELIMINARY_CANDIDATES":
+        st.info("No currently visible screen has passed preliminary demand. See the outcome breakdown above.")
+    else:
+        st.info("No currently authorized, unexpired evidence. No conclusion about market demand can be drawn.")
+    st.caption("Verified fees, supplier quotation, tax, safety and IP evidence are required before calculating actual expected profit, ROI or a strategy preference.")
     st.warning("Preliminary rank signals are not actual sales. Supplier, fees, tax, safety and IP verification are not automated. No purchasing instruction.")
     st.write("Email accounting",data.get("email",[]))
 
