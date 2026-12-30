@@ -4,7 +4,7 @@ Requires a separately authorized durable ledger and seller OAuth credentials.
 Not invoked by the current campaign. No retry; no purchasing endpoints.
 eBay returns retail sourcing leads, NOT wholesale quotes or verified landed cost.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from datetime import datetime,timezone
 from decimal import Decimal,InvalidOperation,ROUND_CEILING
 from urllib.parse import urlencode
@@ -26,8 +26,8 @@ class Request:
     host:str
     path:str
     method:str
-    headers:dict
-    body:bytes|None=None
+    headers:dict=field(repr=False)
+    body:bytes|None=field(default=None,repr=False)
 
 def asin_check(a):
     if not isinstance(a,str) or not re.fullmatch(r"[A-Z0-9]{10}",a):raise ValueError("ASIN")
@@ -267,7 +267,13 @@ def collect_one(candidate, env, ledger, deadline, *, transport=exchange):
         if len({g.zfill(14) for g in ids})==1:
             et=call(oauth_ebay(env[required[4]],env[required[5]]),oauth_token)
             retail=call(ebay_request(max(ids,key=len),et),ebay_leads)
-        if ledger.finish() is not True:raise RuntimeError("SETTLEMENT")
+        summary={"offer_rows":offers["observed_lowest_offer_rows"],
+                 "seller_count":offers["distinct_sellers_in_returned_sample"],
+                 "restrictions":restrictions["reported_restrictions"],
+                 "fee_estimate_pence":fees["fee_estimate_pence"],
+                 "retail_lead_count":None if retail is None else retail["retail_lead_count"],
+                 "retail_minimum_pence":None if retail is None else retail["lowest_asking_price_pence"]}
+        if ledger.finish(summary) is not True:raise RuntimeError("SETTLEMENT")
         return {"status":"SOURCE_LEADS_READY_REVIEW_REQUIRED","confirmed":False,
                 "offers":offers,"restrictions":restrictions,"fees":fees,"retail":retail,
                 "missing":["verified supplier quotation","landed costs","VAT/duty/FX",
