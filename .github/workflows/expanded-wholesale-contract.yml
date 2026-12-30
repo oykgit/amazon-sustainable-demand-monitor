@@ -17,5 +17,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Identify supplier contract failure safely
+      - name: Verify recognized supplier table format
         run: python expanded_wholesale_feed.py
