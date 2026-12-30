@@ -57,7 +57,7 @@ class Sources(unittest.TestCase):
         candidate={"status":"SOURCE_AND_COMMERCIAL_EVIDENCE_REQUIRED","asin":ASIN,
                    "observed_price_gbp":"10","expires_at":until.isoformat()}
         ledger=Mock();ledger.claim.return_value=True;ledger.finish.return_value=True
-        transport=Mock(side_effect=["token",["4006381333931"],{}, {}, {}, "ebaytoken",{}])
+        transport=Mock(side_effect=["token",["4006381333931"],{"observed_lowest_offer_rows":2,"distinct_sellers_in_returned_sample":2},{"reported_restrictions":0},{"fee_estimate_pence":300},"ebaytoken",{"retail_lead_count":1,"lowest_asking_price_pence":123}])
         result=collect_one(candidate,e,ledger,until,transport=transport)
         self.assertEqual(result["status"],"SOURCE_LEADS_READY_REVIEW_REQUIRED")
         self.assertEqual(transport.call_count,7)
