@@ -43,28 +43,49 @@ def download(*,header_only=False,opener=None):
     return raw
 
 def header(raw):
-    # Decode just the first line; a byte range may cut the last Unicode byte.
-    b=raw.split(b"\n",1)[0].rstrip(b"\r")
-    if len(b)>10000:raise ValueError("HEADER_SIZE")
-    text=b.decode("utf-8-sig")
-    delimiter="\t" if "\t" in text else ","
-    names=next(csv.reader([text],delimiter=delimiter))
-    if (len(names)<5 or len(names)>150 or len(set(names))!=len(names)
-            or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _()/%&.\-]{0,80}",x.strip()) for x in names)):
-        raise ValueError("FEED_HEADER")
-    # Require recognizable catalogue headers before displaying column names.
-    normalized={"".join(c for c in x.lower() if c.isalnum()) for x in names}
-    if not any("barcode" in x or "ean"==x or "gtin"==x for x in normalized) or not any("price" in x or "cost" in x for x in normalized):
-        raise ValueError("UNRECOGNIZED_CATALOGUE_HEADER")
-    return names,delimiter
+    # Read only one line, and never print body data. Recognize BOM-encoded text.
+    if raw.startswith((b"\xff\xfe",b"\xfe\xff")):
+        # Stop on the first aligned UTF-16 newline; never ignore malformed header bytes.
+        newline=b"\n\x00" if raw.startswith(b"\xff\xfe") else b"\x00\n"
+        stop=next((i for i in range(2,len(raw)-1,2) if raw[i:i+2]==newline),len(raw)//2*2)
+        text=raw[:stop].decode("utf-16").rstrip("\r")
+    else:
+        text=raw.split(b"\n",1)[0].rstrip(b"\r").decode("utf-8-sig")
+    if len(text)>10000:raise ValueError("HEADER_SIZE")
+    if not text.strip() or text.lstrip().startswith("<"):raise ValueError("FEED_NON_TABLE")
+    candidates=[]
+    shape=[]
+    for delimiter,label in (("\t","TSV"),(",","CSV"),(";","SEMICOLON"),("|","PIPE")):
+        try:
+            names=[x.strip() for x in next(csv.reader([text],delimiter=delimiter,strict=True))]
+        except csv.Error:
+            continue
+        valid=[bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _()/%&.\-+#:'\[\]£€]{0,80}",x)) for x in names]
+        bad=len(names)-sum(valid)
+        duplicates=len(names)-len({x.casefold() for x in names})
+        normalized={"".join(c for c in x.lower() if c.isalnum()) for x,ok in zip(names,valid) if ok}
+        identity=any("barcode" in x or x in ("ean","ean13","gtin","gtin13","gtin14","upc") for x in normalized)
+        price=any("price" in x or "cost" in x for x in normalized)
+        shape.append((label,len(names),bad,duplicates,identity,price))
+        stock=any("stock" in x or "quantity" in x for x in normalized)
+        # One unrecognized, nonessential column may be ignored, never used for matching.
+        if 5<=len(names)<=150 and bad<=1 and not duplicates and identity and price and stock:
+            sanitized=[x if ok else f"__IGNORED_COLUMN_{i+1}__" for i,(x,ok) in enumerate(zip(names,valid))]
+            candidates.append((sanitized,delimiter))
+    if len(candidates)==1:return candidates[0]
+    # Only counts and boolean field-presence signals; no column values.
+    print("SUPPLIER_HEADER_SHAPE",shape)
+    raise ValueError("FEED_HEADER_AMBIGUOUS" if candidates else "FEED_HEADER")
 
 if __name__=="__main__":
     try:
         cols,delimiter=header(download(header_only=True))
         print("SUPPLIER_FEED_HEADER_VERIFIED")
-        print("delimiter:", "TSV" if delimiter=="\t" else "CSV")
+        print("delimiter:", {"\t":"TSV",",":"CSV",";":"SEMICOLON","|":"PIPE"}[delimiter])
         print("columns:", " | ".join(cols))
     except Exception as exc:
         # Never print a network response, URL credentials, product data or stack trace.
-        print("SUPPLIER_FEED_CONTRACT_UNCONFIRMED",type(exc).__name__)
+        known={"FEED_REDIRECT_SCOPE","FEED_SCOPE","FEED_RESPONSE","FEED_SIZE","HEADER_SIZE","FEED_HEADER","UNRECOGNIZED_CATALOGUE_HEADER","FEED_NON_TABLE","FEED_HEADER_AMBIGUOUS"}
+        reason=str(exc) if type(exc) is ValueError and str(exc) in known else type(exc).__name__
+        print("SUPPLIER_FEED_CONTRACT_UNCONFIRMED",reason)
         raise SystemExit(1)
