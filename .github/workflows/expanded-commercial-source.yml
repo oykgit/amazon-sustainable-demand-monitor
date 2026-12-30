@@ -1,0 +1,33 @@
+name: Expanded UK commercial source - controlled review
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: expanded-commercial-source
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && vars.COMMERCIAL_SOURCE_ENABLED == 'true' && vars.COMMERCIAL_SOURCE_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMMERCIAL_SOURCE_ENABLED: ${{ vars.COMMERCIAL_SOURCE_ENABLED }}
+      COMMERCIAL_SOURCE_RETENTION_ENABLED: ${{ vars.COMMERCIAL_SOURCE_RETENTION_ENABLED }}
+      COMMERCIAL_SOURCE_APPROVAL: ${{ vars.COMMERCIAL_SOURCE_APPROVAL }}
+      STAGE5D_LEDGER_URL: ${{ secrets.STAGE5D_LEDGER_URL }}
+      COMMERCIAL_AMAZON_CLIENT_ID: ${{ secrets.COMMERCIAL_AMAZON_CLIENT_ID }}
+      COMMERCIAL_AMAZON_CLIENT_SECRET: ${{ secrets.COMMERCIAL_AMAZON_CLIENT_SECRET }}
+      COMMERCIAL_AMAZON_REFRESH_TOKEN: ${{ secrets.COMMERCIAL_AMAZON_REFRESH_TOKEN }}
+      COMMERCIAL_AMAZON_SELLER_ID: ${{ secrets.COMMERCIAL_AMAZON_SELLER_ID }}
+      COMMERCIAL_EBAY_CLIENT_ID: ${{ secrets.COMMERCIAL_EBAY_CLIENT_ID }}
+      COMMERCIAL_EBAY_CLIENT_SECRET: ${{ secrets.COMMERCIAL_EBAY_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' certifi
+      - run: python expanded_commercial_source_operations.py --mode live
