@@ -45,7 +45,10 @@ def download(*,header_only=False,opener=None):
 def header(raw):
     # Read only one line, and never print body data. Recognize BOM-encoded text.
     if raw.startswith((b"\xff\xfe",b"\xfe\xff")):
-        text=raw[:len(raw)//2*2].decode("utf-16",errors="ignore").splitlines()[0]
+        # Stop on the first aligned UTF-16 newline; never ignore malformed header bytes.
+        newline=b"\n\x00" if raw.startswith(b"\xff\xfe") else b"\x00\n"
+        stop=next((i for i in range(2,len(raw)-1,2) if raw[i:i+2]==newline),len(raw)//2*2)
+        text=raw[:stop].decode("utf-16").rstrip("\r")
     else:
         text=raw.split(b"\n",1)[0].rstrip(b"\r").decode("utf-8-sig")
     if len(text)>10000:raise ValueError("HEADER_SIZE")
@@ -57,14 +60,18 @@ def header(raw):
             names=[x.strip() for x in next(csv.reader([text],delimiter=delimiter,strict=True))]
         except csv.Error:
             continue
-        bad=sum(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _()/%&.\-+#:'\[\]£€]{0,80}",x) for x in names)
+        valid=[bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _()/%&.\-+#:'\[\]£€]{0,80}",x)) for x in names]
+        bad=len(names)-sum(valid)
         duplicates=len(names)-len({x.casefold() for x in names})
-        normalized={"".join(c for c in x.lower() if c.isalnum()) for x in names}
+        normalized={"".join(c for c in x.lower() if c.isalnum()) for x,ok in zip(names,valid) if ok}
         identity=any("barcode" in x or x in ("ean","ean13","gtin","gtin13","gtin14","upc") for x in normalized)
         price=any("price" in x or "cost" in x for x in normalized)
         shape.append((label,len(names),bad,duplicates,identity,price))
-        if 5<=len(names)<=150 and not bad and not duplicates and identity and price:
-            candidates.append((names,delimiter))
+        stock=any("stock" in x or "quantity" in x for x in normalized)
+        # One unrecognized, nonessential column may be ignored, never used for matching.
+        if 5<=len(names)<=150 and bad<=1 and not duplicates and identity and price and stock:
+            sanitized=[x if ok else f"__IGNORED_COLUMN_{i+1}__" for i,(x,ok) in enumerate(zip(names,valid))]
+            candidates.append((sanitized,delimiter))
     if len(candidates)==1:return candidates[0]
     # Only counts and boolean field-presence signals; no column values.
     print("SUPPLIER_HEADER_SHAPE",shape)
