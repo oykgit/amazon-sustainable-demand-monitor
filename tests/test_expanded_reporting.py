@@ -45,3 +45,17 @@ class Reporting(unittest.TestCase):
                       {"METADATA_HOLD":63,"PRELIMINARY_DEMAND_REVIEW":True}):
             p=payload();p["rejection_counts"]=audit
             with self.assertRaises(ValueError):email_report(p)
+
+    def test_claim_wrapper_selection(self):
+        from expanded_campaign_storage import Ledger
+        from unittest.mock import patch
+        for installed in (False,True):
+            ledger=Ledger(None)
+            with patch.object(ledger,"_call",side_effect=[installed,{"day":"2026-12-27"}]) as call:
+                self.assertEqual(ledger.email_claim(),{"day":"2026-12-27"})
+                self.assertEqual(call.call_count,2)
+                self.assertEqual(call.call_args.args[0],"SELECT expanded_uk.email_claim_with_audit()" if installed else "SELECT expanded_uk.email_claim()")
+        ledger=Ledger(None)
+        with patch.object(ledger,"_call",side_effect=[True,TimeoutError()]) as call:
+            with self.assertRaises(TimeoutError):ledger.email_claim()
+            self.assertEqual(call.call_count,2)
