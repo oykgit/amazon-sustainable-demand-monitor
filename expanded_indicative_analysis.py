@@ -21,6 +21,9 @@ def assess(product, row, now):
         fee=product["fbaFees"]
         if not integer(fee["lastUpdate"],now-3*1440,now+5):return hold
         if not integer(fee["pickAndPackFee"],1,3000):return hold
+        # A known nonzero closing charge needs a separate fee model. Do not
+        # silently absorb it into an arbitrary reserve.
+        if "variableClosingFee" in product and not integer(product["variableClosingFee"],0,0):return hold
         pct=product["referralFeePercentage"]
         if type(pct) not in (int,float):return hold
         pct=Decimal(str(pct))
