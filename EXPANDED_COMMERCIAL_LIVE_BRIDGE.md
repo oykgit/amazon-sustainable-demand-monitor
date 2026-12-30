@@ -28,8 +28,7 @@ Fixed-host Amazon SP-API adapters for UK catalog identifiers, offer samples,
 seller listing restrictions and fee estimates; eBay Browse GTIN search for
 retail leads only. The bounded orchestration is up to seven requests including
 OAuth, with a durable permit/settlement interface, no retry and no purchase
-endpoints. Tests are mocked. There is deliberately no production entrypoint or
-durable external-source ledger yet; do not activate by setting variables alone.
+endpoints. Tests are mocked. The production entrypoint and durable ledger are disarmed until the new schema, source terms, retention, credentials and explicit approval are installed; do not activate by setting variables alone.
 
 Amazon seller authorization and credentials: LWA client ID, secret, refresh
 token, seller ID, appropriate Pricing/Product Listing roles. Confirm whether
@@ -43,7 +42,7 @@ matches or landed costs. A genuine wholesale/manufacturer feed with matching
 specification, MOQ, price tier, shipping, duty, tax, lead time and quality
 evidence is necessary. For private label, differentiation, own-brand rights,
 manufacturer capability and final product specification are also necessary.
-Before enabling live external calls, implement and validate a durable bounded
+Before enabling live external calls, verify the durable bounded
 ledger, confirm source permission and retention, then obtain explicit session
 authorization. Real profitability also needs seller-specific VAT/duty and FX,
 Amazon fees, advertising, returns, handling and other costs. Do not equate
@@ -59,3 +58,18 @@ model estimates with guaranteed profit.
 - https://developer.ebay.com/api-docs/buy/browse/basics/overview.html
 
 No commercial opportunity has been confirmed by this release.
+
+## Bounded source-session implementation
+The branch now also includes a disarmed additive SQL migration
+`sql/expanded_commercial_source.sql`, a manual-only controlled source workflow,
+a durable single-session permit/settlement ledger, and an independently
+retained private source summary. Each source call must be permitted by the
+database before a send; a failed/uncertain call blocks the session. The source
+claim requires an existing preliminary candidate, explicit source terms,
+approval expiry and a recent retention check. The scheduled retention workflow
+runs the new purge only when separately enabled. No provider data is exposed in
+workflow logs; the authenticated reader sees the summary only while both source
+and upstream evidence remain authorized and unexpired. No production migration
+or source flags have been enabled. A single live source review requires actual
+seller/Browse credentials and separate approved policy. This is still not
+wholesale supplier verification, tax evidence or a commercial recommendation.
