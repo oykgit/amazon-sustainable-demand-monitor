@@ -1,12 +1,13 @@
 name: Expanded UK discovery - offline and disposable PostgreSQL
 on:
   push:
-    branches: [expanded-uk-discovery-integration, expanded-uk-controlled-activation, expanded-commercial-assessment]
+    branches: [expanded-uk-discovery-integration, expanded-uk-controlled-activation, expanded-commercial-assessment, expanded-commercial-live-bridge]
     paths:
       - 'expanded_*.py'
       - 'stage5p_operations.py'
       - 'sql/expanded_uk_campaign.sql'
       - 'sql/expanded_uk_screening_audit.sql'
+      - 'sql/expanded_commercial_source.sql'
       - 'tests/test_expanded*.py'
       - '.github/workflows/expanded-uk-offline-tests.yml'
       - '.github/workflows/expanded-uk-operations.yml'

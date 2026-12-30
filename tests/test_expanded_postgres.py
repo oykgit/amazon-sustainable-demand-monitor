@@ -18,7 +18,7 @@ class ExpandedPostgres(unittest.TestCase):
             for role in ("monitor_ingestion","monitor_reader"):
                 if not c.execute("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=%s)",(role,)).fetchone()[0]:
                     c.execute("CREATE ROLE "+role+" NOLOGIN")
-            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql"):
+            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql","expanded_commercial_source.sql"):
                 c.execute(Path("sql",name).read_text())
     def owner(self):return self.pg.connect(self.dsn)
     def connect(self,role="monitor_ingestion"):
@@ -109,3 +109,35 @@ class ExpandedPostgres(unittest.TestCase):
 
             self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.email_claim_with_audit()','EXECUTE')").fetchone()[0])
             self.assertTrue(c.execute("SELECT has_function_privilege('monitor_ingestion','expanded_uk.email_claim_with_audit()','EXECUTE')").fetchone()[0])
+
+    def test_commercial_source_disarmed_and_permitted_session(self):
+        from expanded_commercial_source_operations import SourceLedger
+        from datetime import timedelta
+        src=SourceLedger(self.connect)
+        self.assertIsNone(src.candidate())
+        self.progress([10]*7+[1])
+        entry=dict(family="cleaning_brush",result_code="PRELIMINARY_DEMAND_REVIEW",asin="B000000001",
+            months=12,signal_months=12,price_pence=1000,offer_count=2,cost_ceiling_pence=300)
+        self.assertTrue(self.ledger.finish([entry]))
+        with self.owner() as c:
+            c.execute("UPDATE expanded_commercial_source.control SET approved=true,state='ARMED',terms_reference='DISPOSABLE',authorized_until=clock_timestamp()+interval '1 hour',dispatched=0,settled=0,result=NULL,candidate_id=NULL,expires_at=NULL")
+        self.assertIsNone(src.candidate())
+        self.assertEqual(src.purge(),0)
+        candidate=src.candidate();self.assertEqual(candidate["asin"],entry["asin"])
+        deadline=datetime.now(timezone.utc)+timedelta(minutes=5)
+        self.assertTrue(src.claim(entry["asin"],deadline,7))
+        self.assertFalse(src.claim(entry["asin"],deadline,7))
+        self.assertFalse(src.permit("offers"))
+        for op in ("amazon_oauth","catalog","offers","restrictions","fees"):
+            self.assertTrue(src.permit(op));self.assertFalse(src.permit(op))
+            self.assertTrue(src.settle(op,True))
+        self.assertTrue(src.finish(dict(offer_rows=2,seller_count=2,restrictions=0,fee_estimate_pence=300,retail_lead_count=None,retail_minimum_pence=None)))
+        view=SourceLedger(lambda:self.connect("monitor_reader")).preview()
+        self.assertEqual(view["source_summary"]["fee_estimate_pence"],300)
+        self.assertFalse(src.permit("ebay_oauth"))
+        with self.owner() as c:
+            c.execute("UPDATE expanded_commercial_source.control SET approved=false")
+        self.assertIsNone(SourceLedger(lambda:self.connect("monitor_reader")).preview()["source_summary"])
+        self.assertEqual(src.purge(),1)
+        with self.owner() as c:
+            c.execute("UPDATE expanded_commercial_source.control SET state='DISARMED',approved=false,terms_reference=NULL,authorized_until=NULL,dispatched=0,settled=0,last_purge_at=NULL,deadline=NULL")
