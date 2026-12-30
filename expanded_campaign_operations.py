@@ -8,6 +8,7 @@ from expanded_campaign_reporting import send_daily
 from stage5p_operations import connection
 from expanded_screening_audit import visible_audit
 from expanded_commercial_live import analyse
+from expanded_commercial_source_operations import preview as source_preview
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
 RETENTION_RELEASED=True
@@ -107,6 +108,13 @@ def render_workspace(st):
         st.info("No currently visible screen has passed preliminary demand. See the outcome breakdown above.")
     else:
         st.info("No currently authorized, unexpired evidence. No conclusion about market demand can be drawn.")
+    source=source_preview()
+    if isinstance(source,dict):
+        st.write("Commercial source session",source.get("state","UNKNOWN"))
+        if isinstance(source.get("source_summary"),dict):
+            st.caption("Private source evidence, not a supplier quote or commercial recommendation.")
+            st.write("ASIN:",source.get("asin"))
+            st.json(source["source_summary"])
     st.caption("Verified fees, supplier quotation, tax, safety and IP evidence are required before calculating actual expected profit, ROI or a strategy preference.")
     st.warning("Preliminary rank signals are not actual sales. Supplier, fees, tax, safety and IP verification are not automated. No purchasing instruction.")
     st.write("Email accounting",data.get("email",[]))
