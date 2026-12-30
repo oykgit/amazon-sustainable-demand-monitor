@@ -2,12 +2,13 @@
 from datetime import date
 import broad_discovery_plan as plan
 from expanded_campaign import integer
+from expanded_screening_audit import LABELS,validate_daily
 
 INDEX = {f.key:f.group for day in plan.DAYS for f in day}
 FIELDS = {"day","state","requests","known_tokens","unresolved","screened",
           "preliminary","seven_day_runs","seven_day_tokens","seven_day_unresolved","family_coverage"}
 def email_report(payload):
-    if type(payload) is not dict or set(payload)!=FIELDS:
+    if type(payload) is not dict or set(payload) not in (FIELDS,FIELDS|{'rejection_counts'}):
         raise ValueError("PAYLOAD")
     day=date.fromisoformat(payload["day"]).isoformat()
     if day!=payload["day"] or payload["state"] not in ("COMPLETE","CLAIMED","BLOCKED","NO_RUN"):
@@ -37,6 +38,9 @@ def email_report(payload):
     if (payload["state"]=="COMPLETE" and (len(rows)!=7 or not all(r[1] for r in rows))
             or sum(r[2] for r in rows)!=payload["screened"] or sum(r[3] for r in rows)!=payload["preliminary"]):
         raise ValueError("COVERAGE")
+    audit = None
+    if 'rejection_counts' in payload:
+        audit = validate_daily(payload['rejection_counts'],payload['screened'],payload['preliminary'])
     label="expanded UK research status"
     if payload["unresolved"] or payload["state"]!="COMPLETE" or payload["known_tokens"]>140 or payload["seven_day_tokens"]>980:
         label="expanded UK research attention required"
@@ -49,8 +53,13 @@ def email_report(payload):
            f"Currently visible product screens: {payload['screened']}; preliminary demand screens: {payload['preliminary']}",
            "Family coverage (accepted search / visible screens / preliminary):"]
     lines.extend(f"{f.replace('_',' ')}: {'yes' if a else 'no'} / {s} / {p}" for f,a,s,p in sorted(rows))
+    if audit:
+        lines.append("Screening outcomes (visible evidence only):")
+        lines.extend(f"{LABELS[k]}: {n}" for k,n in sorted(audit.items(),key=lambda p:(-p[1],p[0])))
+    else:
+        lines.append("Screening outcome breakdown unavailable or no currently visible evidence.")
     lines += [f"Seven-day accounting: {payload['seven_day_runs']} runs; {payload['seven_day_tokens']} known tokens; {payload['seven_day_unresolved']} unresolved/rejected.",
-              "Confirmed commercial opportunities: 0. Demand proxies are not actual sales; supplier, fees, tax, safety and IP verification are not automated.",
+              "Commercial verification: NOT ENABLED. No confirmed-opportunity count is available. Demand proxies are not actual sales; supplier, fees, tax, safety and IP verification are not automated.",
               "Evidence expires; zero visible rows does not necessarily mean zero products were screened. No purchasing instruction. Do not retry an uncertain request or message."]
     return f"Amazon Monitor {label} — {day}", "\n".join(lines)
 
