@@ -6,6 +6,7 @@ from expanded_campaign_storage import Ledger,read_dashboard
 from expanded_campaign_transport import exchange
 from expanded_campaign_reporting import send_daily
 from stage5p_operations import connection
+from expanded_screening_audit import visible_audit
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
 RETENTION_RELEASED=True
@@ -71,15 +72,26 @@ def render_workspace(st):
     st.write("Campaign:",data.get("policy_state","UNKNOWN"))
     st.write("Authorization expires (UTC):",data.get("ends_at"))
     cols=st.columns(3)
-    for col,label,key in zip(cols,("Runs reserved","Known charged tokens","Verified opportunities"),("runs","known_tokens","verified_opportunities")):
+    for col,label,key in zip(cols,("Runs reserved","Known charged tokens"),("runs","known_tokens")):
         col.metric(label,data.get(key,0))
+    cols[2].metric("Commercial verification","Not enabled")
     st.write("Daily accounting")
     st.dataframe(data.get("history",[]),use_container_width=True,hide_index=True)
     st.write("Search coverage (family and accepted response)")
     st.dataframe(data.get("search_coverage",[]),use_container_width=True,hide_index=True)
     st.write("Current private product screens (expire within two hours)")
     st.caption("Refresh to recheck expiry. Previous rendered rows may remain until refresh.")
-    st.dataframe(data.get("evidence",[]),use_container_width=True,hide_index=True)
+    evidence=data.get("evidence",[])
+    try:
+        audit=visible_audit(evidence)
+    except ValueError:
+        audit=[]
+    st.write("Screening outcome breakdown")
+    if audit:
+        st.dataframe(audit,use_container_width=True,hide_index=True)
+    else:
+        st.info("Outcome breakdown unavailable or no currently visible evidence. Expired evidence cannot be reconstructed.")
+    st.dataframe(evidence,use_container_width=True,hide_index=True)
     st.warning("Preliminary rank signals are not actual sales. Supplier, fees, tax, safety and IP verification are not automated. No purchasing instruction.")
     st.write("Email accounting",data.get("email",[]))
 
