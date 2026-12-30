@@ -94,6 +94,22 @@ def render_workspace(st):
     else:
         st.info("Outcome breakdown unavailable or no currently visible evidence. Expired evidence cannot be reconstructed.")
     st.dataframe(evidence,use_container_width=True,hide_index=True)
+    st.subheader("Same-response fee and variant assessment")
+    from collections import Counter
+    previews=[(r,r.get("commercial_preview")) for r in evidence if isinstance(r,dict) and isinstance(r.get("commercial_preview"),dict)]
+    if previews:
+        st.write(dict(Counter(p["status"] for _,p in previews)))
+        fee_rows=[]
+        for r,p in previews:
+            if p.get("status")=="INDICATIVE_FEE_SCENARIO":
+                fee_rows.append({"ASIN":r["asin"],"Family":r["family"],"Offer count":r["offer_count"],
+                    "Scenario sale GBP":p["sale_pence"]/100,"Referral GBP":p["referral_pence"]/100,
+                    "Fulfilment GBP":p["fulfilment_pence"]/100,"Max landed GBP":p["max_landed_pence"]/100})
+        if fee_rows:
+            st.caption("Illustrative 20% VAT and 20% contribution target; 10% + £0.50 other-cost reserve. Fees are provider estimates, not seller-specific quotes. No verified profit or recommendation.")
+            st.dataframe(fee_rows,use_container_width=True,hide_index=True)
+    else:
+        st.info("No current fee or variant preview; unavailable data is not zero.")
     st.subheader("Commercial research queue")
     try:
         commercial=analyse(evidence)

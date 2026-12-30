@@ -6,6 +6,7 @@ intentionally absent until database, provider contract and terms are verified.
 from datetime import datetime, timezone
 import broad_discovery_plan as plan
 import expanded_discovery_screen as screening
+from expanded_indicative_analysis import assess
 
 SUCCESS = "EXPANDED_PRIVATE_SCREEN_COMPLETE"
 BLOCKED = "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
@@ -96,6 +97,8 @@ def execute(ledger, fetch, now=None):
         details = plan.detail_plan(day, searches)
         assigned = details["assigned_families"]
         rows = []
+        previews = []
+        enhanced = getattr(ledger, "finish_with_previews", None)
         minute = now if now is not None else int((datetime.now(timezone.utc).timestamp()-1293840000)//60)
         for request in details["batches"]:
             ids = request["params"]["asin"].split(",")
@@ -103,11 +106,16 @@ def execute(ledger, fetch, now=None):
             if data is None:
                 return abort()
             by_id = {p["asin"]: p for p in data["products"]}
-            rows.extend(screening.screen(by_id.get(a), assigned[a], minute) for a in ids)
+            for a in ids:
+                product = by_id.get(a)
+                row = screening.screen(product, assigned[a], minute)
+                rows.append(row)
+                if enhanced:
+                    previews.append(assess(product,row,minute))
         if (len(rows) != len(assigned) or step != details["planned_requests"]
                 or spent != details["planned_tokens"]):
             return abort()
-        return SUCCESS if ledger.finish(rows) is True else abort()
+        return SUCCESS if (enhanced(rows,previews) if enhanced else ledger.finish(rows)) is True else abort()
     except Exception:
         return abort()
 

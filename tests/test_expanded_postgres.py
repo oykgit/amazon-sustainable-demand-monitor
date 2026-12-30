@@ -18,7 +18,7 @@ class ExpandedPostgres(unittest.TestCase):
             for role in ("monitor_ingestion","monitor_reader"):
                 if not c.execute("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=%s)",(role,)).fetchone()[0]:
                     c.execute("CREATE ROLE "+role+" NOLOGIN")
-            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql","expanded_commercial_source.sql"):
+            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql","expanded_commercial_source.sql","expanded_uk_indicative.sql"):
                 c.execute(Path("sql",name).read_text())
     def owner(self):return self.pg.connect(self.dsn)
     def connect(self,role="monitor_ingestion"):
@@ -100,6 +100,26 @@ class ExpandedPostgres(unittest.TestCase):
         payload=self.ledger.email_claim()
         self.assertEqual(payload["rejection_counts"],{})
         self.assertEqual(payload["screened"],0)
+
+    def test_indicative_atomic_retention_and_permissions(self):
+        self.progress([10]*7+[2])
+        base=dict(family="cleaning_brush",result_code="PRELIMINARY_DEMAND_REVIEW",asin="B000000001",
+            months=12,signal_months=12,price_pence=1500,offer_count=2,cost_ceiling_pence=500)
+        held=dict(self.row(),result_code="VARIANT_OR_REDIRECT_HOLD")
+        fee=dict(status="INDICATIVE_FEE_SCENARIO",sale_pence=1500,current_price_pence=1500,
+            referral_pence=225,fulfilment_pence=250,vat_scenario_pence=250,
+            extra_reserve_pence=200,target_contribution_pence=300,max_landed_pence=275)
+        self.assertFalse(self.ledger.finish_with_previews([base,held],[dict(fee,max_landed_pence=999),{"status":"VARIANT_HISTORY_REVIEW_READY"}]))
+        self.assertTrue(self.ledger.finish_with_previews([base,held],[fee,{"status":"VARIANT_HISTORY_REVIEW_READY"}]))
+        data=read_dashboard(lambda:self.connect("monitor_reader"))
+        self.assertEqual(len(data["evidence"]),2)
+        self.assertEqual(next(r for r in data["evidence"] if r["asin"])["commercial_preview"],fee)
+        self.assertIsNone(next(r for r in data["evidence"] if not r["asin"])["asin"])
+        with self.owner() as c:
+            self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.finish_with_previews(date,jsonb,jsonb)','EXECUTE')").fetchone()[0])
+            c.execute("UPDATE expanded_uk.policy SET approved=false")
+        self.assertEqual(read_dashboard(lambda:self.connect("monitor_reader"))["evidence"],[])
+        self.assertEqual(self.ledger.purge(),2)
 
     def test_permissions(self):
         with self.owner() as c:

@@ -22,6 +22,11 @@ class Ledger(PostgresLedger):
         return self._call("SELECT expanded_uk.block(%s)",(self.day,)) is True
     def finish(self,rows):
         return self._call("SELECT expanded_uk.finish(%s,%s::jsonb)",(self.day,json.dumps(rows,separators=(",",":")))) is True
+    def finish_with_previews(self,rows,previews):
+        exists=self._call("SELECT to_regprocedure('expanded_uk.finish_with_previews(date,jsonb,jsonb)') IS NOT NULL")
+        if exists is False:return self.finish(rows)
+        if exists is not True:raise RuntimeError("PREVIEW_SCHEMA_UNCONFIRMED")
+        return self._call("SELECT expanded_uk.finish_with_previews(%s,%s::jsonb,%s::jsonb)",(self.day,json.dumps(rows,separators=(",",":")),json.dumps(previews,separators=(",",":")))) is True
     def purge(self):
         return self._call("SELECT expanded_uk.purge()")
     def email_claim(self):
