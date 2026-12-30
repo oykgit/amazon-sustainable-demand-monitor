@@ -66,5 +66,7 @@ if __name__=="__main__":
         print("columns:", " | ".join(cols))
     except Exception as exc:
         # Never print a network response, URL credentials, product data or stack trace.
-        print("SUPPLIER_FEED_CONTRACT_UNCONFIRMED",type(exc).__name__)
+        known={"FEED_REDIRECT_SCOPE","FEED_SCOPE","FEED_RESPONSE","FEED_SIZE","HEADER_SIZE","FEED_HEADER","UNRECOGNIZED_CATALOGUE_HEADER"}
+        reason=str(exc) if type(exc) is ValueError and str(exc) in known else type(exc).__name__
+        print("SUPPLIER_FEED_CONTRACT_UNCONFIRMED",reason)
         raise SystemExit(1)
