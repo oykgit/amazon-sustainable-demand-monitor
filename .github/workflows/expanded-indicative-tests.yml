@@ -1,4 +1,5 @@
 name: Expanded UK same-response commercial assessment tests
+# Includes explicit closing-fee fail-closed check.
 on:
   push:
     branches: [expanded-keepa-indicative]
