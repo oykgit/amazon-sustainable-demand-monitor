@@ -25,7 +25,11 @@ class Ledger(PostgresLedger):
     def purge(self):
         return self._call("SELECT expanded_uk.purge()")
     def email_claim(self):
-        return self._call("SELECT expanded_uk.email_claim()")
+        # Probe before claiming. No retry of a claim after an uncertain result.
+        has_audit = self._call("SELECT to_regprocedure('expanded_uk.email_claim_with_audit()') IS NOT NULL")
+        if type(has_audit) is not bool:
+            raise RuntimeError("EMAIL_AUDIT_PROBE_UNCONFIRMED")
+        return self._call("SELECT expanded_uk.email_claim_with_audit()" if has_audit else "SELECT expanded_uk.email_claim()")
     def email_settle(self,day,accepted):
         return self._call("SELECT expanded_uk.email_settle(%s,%s)",(day,accepted)) is True
 
