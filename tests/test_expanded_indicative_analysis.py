@@ -23,6 +23,9 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(assess(p,screen(p,"cleaning_brush",NOW),NOW)["status"],"FEE_EVIDENCE_UNAVAILABLE")
         p=self.item();p["fbaFees"]["lastUpdate"]=NOW-5000
         self.assertEqual(assess(p,screen(p,"cleaning_brush",NOW),NOW)["status"],"FEE_EVIDENCE_UNAVAILABLE")
+    def test_nonzero_closing_fee_held(self):
+        p=self.item();p["variableClosingFee"]=500
+        self.assertEqual(assess(p,screen(p,"cleaning_brush",NOW),NOW)["status"],"FEE_EVIDENCE_UNAVAILABLE")
     def test_variant_remains_held(self):
         p=self.item();p["parentAsin"]="B000000099"
         p["isRedirectASIN"]=False
