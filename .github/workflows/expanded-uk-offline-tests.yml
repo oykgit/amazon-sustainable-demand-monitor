@@ -7,6 +7,7 @@ on:
       - 'stage5p_operations.py'
       - 'sql/expanded_uk_campaign.sql'
       - 'sql/expanded_uk_screening_audit.sql'
+      - 'sql/expanded_commercial_source.sql'
       - 'tests/test_expanded*.py'
       - '.github/workflows/expanded-uk-offline-tests.yml'
       - '.github/workflows/expanded-uk-operations.yml'
