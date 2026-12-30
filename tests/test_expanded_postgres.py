@@ -18,7 +18,7 @@ class ExpandedPostgres(unittest.TestCase):
             for role in ("monitor_ingestion","monitor_reader"):
                 if not c.execute("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=%s)",(role,)).fetchone()[0]:
                     c.execute("CREATE ROLE "+role+" NOLOGIN")
-            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql"):
+            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql"):
                 c.execute(Path("sql",name).read_text())
     def owner(self):return self.pg.connect(self.dsn)
     def connect(self,role="monitor_ingestion"):
@@ -84,8 +84,28 @@ class ExpandedPostgres(unittest.TestCase):
         with self.owner() as c:c.execute("UPDATE expanded_uk.policy SET approved=false")
         self.assertEqual(read_dashboard(lambda:self.connect("monitor_reader"))["evidence"],[])
         self.assertEqual(self.ledger.purge(),1)
+    def test_audit_wrapper_and_no_repeat(self):
+        self.progress([10]*7+[1]);self.assertTrue(self.ledger.finish([self.row()]))
+        payload=self.ledger.email_claim()
+        if 'rejection_counts' not in payload:
+            self.fail("audit migration not installed")
+        self.assertEqual(payload["rejection_counts"],{"FAMILY_HOLD":1})
+        self.assertIn("Product did not match research family: 1",email_report(payload)[1])
+        self.assertIsNone(self.ledger.email_claim())
+
+    def test_audit_expired_or_revoked(self):
+        self.progress([10]*7+[1]);self.assertTrue(self.ledger.finish([self.row()]))
+        with self.owner() as c:
+            c.execute("UPDATE expanded_uk.runs SET evidence_until=clock_timestamp()-interval '1 second'")
+        payload=self.ledger.email_claim()
+        self.assertEqual(payload["rejection_counts"],{})
+        self.assertEqual(payload["screened"],0)
+
     def test_permissions(self):
         with self.owner() as c:
             self.assertFalse(c.execute("SELECT has_table_privilege('monitor_reader','expanded_uk.evidence','SELECT')").fetchone()[0])
             self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.claim()','EXECUTE')").fetchone()[0])
             self.assertTrue(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.dashboard()','EXECUTE')").fetchone()[0])
+
+            self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.email_claim_with_audit()','EXECUTE')").fetchone()[0])
+            self.assertTrue(c.execute("SELECT has_function_privilege('monitor_ingestion','expanded_uk.email_claim_with_audit()','EXECUTE')").fetchone()[0])
