@@ -3,11 +3,11 @@ Only a catalogue lead; pack identity and actual landed cost remain unverified.
 """
 import csv
 import io
+import json
 import os
 import re
 import time
 import urllib.request
-from urllib.parse import urlsplit
 from collections import Counter, defaultdict
 from expanded_supplier_matching import gtin, money, number
 
@@ -15,40 +15,105 @@ REQUIRED = {"Product Code", "EAN", "Stock Level", "Price", "Enforced"}
 MAX_BYTES = 24 * 1024 * 1024
 MAX_ROWS = 100000
 
+# Documented on the authenticated Puckator Feeds page, 2026-12-31.
+AUTH_URL = "https://www.puckator.co.uk/rest/all/V1/integration/customer/token"
+PRODUCT_URL = "https://www.puckator.co.uk/rest/puck_gb/V1/customer/feed/products"
+APPROVAL = "AUTHORIZE_ONE_PUCKATOR_READ_ONLY_DIAGNOSTIC"
+
 def allowed(url):
-    try:
-        p = urlsplit(url)
-        return (p.scheme == "https" and p.hostname in {"puckator.co.uk", "www.puckator.co.uk"}
-                and p.port in (None, 443) and p.username is None and p.password is None
-                and not p.fragment and bool(p.path) and not any(ord(c) < 33 for c in url))
-    except (TypeError, ValueError):
-        return False
+    # Credentials must never be sent to a different host, path, or redirect.
+    return url == PRODUCT_URL
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError("REDIRECT_HELD")
 
-def download(url):
-    if not allowed(url):
-        raise ValueError("FEED_URL_SCOPE")
-    deadline = time.monotonic() + 35
-    req = urllib.request.Request(url, headers={"Accept": "text/csv", "User-Agent": "AmazonMonitor/1.0"})
-    with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as resp:
-        if resp.status != 200 or not allowed(resp.geturl()):
-            raise ValueError("FEED_RESPONSE")
-        raw = bytearray()
+def request_json(url, *, method, headers, data=None, limit=MAX_BYTES):
+    if (method,url) not in {("POST",AUTH_URL),("GET",PRODUCT_URL)}:
+        raise ValueError("ENDPOINT_SCOPE")
+    deadline = time.monotonic() + 45
+    req = urllib.request.Request(url,method=method,headers={"Accept":"application/json","User-Agent":"AmazonMonitor/1.0",**headers},data=data)
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=15) as resp:
+        if resp.status!=200 or resp.geturl()!=url:
+            raise ValueError("RESPONSE_SCOPE")
+        if resp.headers.get_content_type()!="application/json":
+            raise ValueError("NON_JSON_RESPONSE")
+        raw=bytearray()
         while True:
-            if time.monotonic() > deadline:
-                raise ValueError("FEED_DEADLINE")
-            chunk = resp.read(65536)
-            if not chunk:
-                break
+            if time.monotonic()>deadline:raise ValueError("FEED_DEADLINE")
+            chunk=resp.read(65536)
+            if not chunk:break
             raw.extend(chunk)
-            if len(raw) > MAX_BYTES:
-                raise ValueError("FEED_SIZE")
+            if len(raw)>limit:raise ValueError("RESPONSE_SIZE")
     return bytes(raw)
 
+def token_for(username,password,request=request_json):
+    if not isinstance(username,str) or not isinstance(password,str) or not username or not password:
+        raise ValueError("CREDENTIALS_MISSING")
+    if len(username)>320 or len(password)>2048:
+        raise ValueError("CREDENTIALS_INVALID")
+    payload=json.dumps({"username":username,"password":password}).encode("utf-8")
+    raw=request(AUTH_URL,method="POST",headers={"Content-Type":"application/json"},data=payload,limit=16384)
+    token=json.loads(raw)
+    if not isinstance(token,str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]{16,2048}={0,2}",token):
+        raise ValueError("TOKEN_CONTRACT_UNCONFIRMED")
+    return token
+
+def download(url,username,password,request=request_json):
+    if not allowed(url):raise ValueError("FEED_URL_SCOPE")
+    # New token at the start of each authorized run. No stored bearer token,
+    # retry, background credential refresh, or order/other account operations.
+    token=token_for(username,password,request)
+    return request(url,method="GET",headers={"Authorization":"Bearer "+token})
+
+def unique_object(pairs):
+    out={}
+    for k,v in pairs:
+        if k in out:raise ValueError("DUPLICATE_JSON_KEY")
+        out[k]=v
+    return out
+
+def reject_constant(_):
+    raise ValueError("NONFINITE_JSON")
+
+# Only known field labels/structural keys may be reported; no raw supplier
+# content, arbitrary keys, example values or secrets in workflow output.
+SAFE_KEYS=frozenset({"items","products","data","result","results","feed","product","rows",
+    "productcode","productmodel","model","sku","itemno","name","stocklevel","stock","qty",
+    "duedate","ean","eanbarcode","barcode","description","dimensions","price","enforced",
+    "quantityincrement","minorderqty","minimumquantity","weight","weightkg","tieredpricing",
+    "imagefilename","brand","rrp","extrainner","inner","cartonquantity","categories",
+    "attributes","attribute","value","code","customattributes","totalcount"})
+def shape(value):
+    if isinstance(value,dict):
+        keys={re.sub(r"[^a-z0-9]","",k.lower()) for k in value if isinstance(k,str)}
+        return {"type":"object","recognized_keys":sorted(keys&SAFE_KEYS),"unrecognized_keys":len(keys-SAFE_KEYS)}
+    if isinstance(value,list):return {"type":"list","length":len(value)}
+    return {"type":type(value).__name__}
+
+def diagnose(raw):
+    if not isinstance(raw,bytes) or not raw or len(raw)>MAX_BYTES:raise ValueError("FEED_SIZE")
+    value=json.loads(raw,object_pairs_hook=unique_object,parse_constant=reject_constant)
+    stats={"root":shape(value)}
+    # Accept only structurally bounded lists; this does not establish semantic
+    # identities, prices or MOQ. Live schema has not been observed yet.
+    if isinstance(value,list):
+        rows=value
+    elif isinstance(value,dict):
+        containers=[(k,v) for k,v in value.items() if isinstance(v,list) and k in {"items","products","data","result","results","feed","rows"}]
+        if len(containers)!=1:return stats,False
+        key,rows=containers[0]
+        stats["container"]=key
+    else:return stats,False
+    if not rows or len(rows)>MAX_ROWS:return stats,False
+    stats["row_count"]=len(rows)
+    stats["first_row_shape"]=shape(rows[0])
+    stats["object_row_count"]=sum(isinstance(row,dict) for row in rows)
+    # This is descriptive only, not a confirmed live matching contract.
+    return stats,stats["object_row_count"]==len(rows)
+
 def parse(raw):
+    # Legacy offline CSV fixture parser; not used by the live API diagnostic.
     if not isinstance(raw,bytes) or not raw or len(raw)>MAX_BYTES:
         raise ValueError("FEED_SIZE")
     rows = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
@@ -91,17 +156,18 @@ def match(code, idx):
                 pack_identity="UNVERIFIED", landed_cost="UNVERIFIED")
 
 def main():
-    if os.getenv("PUCKATOR_UK_FEED_ENABLED") != "true":
+    if os.getenv("PUCKATOR_UK_FEED_ENABLED")!="true" or os.getenv("PUCKATOR_UK_API_APPROVAL")!=APPROVAL:
         print("PUCKATOR_DIAGNOSTIC_DISABLED")
         return 0
     try:
-        url=os.environ.get("PUCKATOR_UK_FEED_URL", "")
-        _, stats = parse(download(url))
-        print("PUCKATOR_FEED_CONTRACT_VERIFIED", stats)
-        return 0
+        raw=download(os.getenv("PUCKATOR_UK_FEED_URL",""),os.getenv("PUCKATOR_UK_EMAIL",""),os.getenv("PUCKATOR_UK_PASSWORD",""))
+        stats,structured=diagnose(raw)
+        print("PUCKATOR_PRIVATE_JSON_SHAPE",json.dumps(stats,sort_keys=True))
+        print("PUCKATOR_JSON_SHAPE_READY_REVIEW_REQUIRED" if structured else "PUCKATOR_JSON_SHAPE_UNCONFIRMED_NO_RETRY")
+        return 0 if structured else 1
     except Exception:
-        # Never log exception strings: they may contain the secret URL.
-        print("PUCKATOR_FEED_CONTRACT_UNCONFIRMED_NO_RETRY")
+        # Never log exception strings, raw payloads or credentials.
+        print("PUCKATOR_API_DIAGNOSTIC_UNCONFIRMED_NO_RETRY")
         return 1
 
 if __name__ == "__main__":
