@@ -111,6 +111,10 @@ def render_workspace(st):
             st.dataframe(fee_rows,use_container_width=True,hide_index=True)
     else:
         st.info("No current fee or variant preview; unavailable data is not zero.")
+    from expanded_supplier_registry import registry
+    st.subheader("Supplier integration and reliability evidence")
+    st.caption("Registration is not a quality, fulfilment or invoice guarantee. Account-gated sources are not active.")
+    st.dataframe(registry(),use_container_width=True,hide_index=True)
     st.subheader("Supplier catalogue and indicative reselling scenarios")
     supplier_rows=[]
     supplier_counts=Counter()
