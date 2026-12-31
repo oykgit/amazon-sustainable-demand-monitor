@@ -27,10 +27,18 @@ class Ledger(PostgresLedger):
         if exists is False:return self.finish(rows)
         if exists is not True:raise RuntimeError("PREVIEW_SCHEMA_UNCONFIRMED")
         return self._call("SELECT expanded_uk.finish_with_previews(%s,%s::jsonb,%s::jsonb)",(self.day,json.dumps(rows,separators=(",",":")),json.dumps(previews,separators=(",",":")))) is True
+    def finish_with_supplier(self,rows,previews,supplier):
+        exists=self._call("SELECT to_regprocedure('expanded_uk.finish_with_supplier(date,jsonb,jsonb,jsonb)') IS NOT NULL")
+        if exists is False:return self.finish_with_previews(rows,previews)
+        if exists is not True:raise RuntimeError("SUPPLIER_SCHEMA_UNCONFIRMED")
+        return self._call("SELECT expanded_uk.finish_with_supplier(%s,%s::jsonb,%s::jsonb,%s::jsonb)",(self.day,*[json.dumps(x,separators=(",",":")) for x in (rows,previews,supplier)])) is True
     def purge(self):
         return self._call("SELECT expanded_uk.purge()")
     def email_claim(self):
         # Probe before claiming. No retry of a claim after an uncertain result.
+        has_supplier=self._call("SELECT to_regprocedure('expanded_uk.email_claim_with_supplier()') IS NOT NULL")
+        if has_supplier is True:return self._call("SELECT expanded_uk.email_claim_with_supplier()")
+        if has_supplier is not False:raise RuntimeError("EMAIL_SUPPLIER_PROBE_UNCONFIRMED")
         has_audit = self._call("SELECT to_regprocedure('expanded_uk.email_claim_with_audit()') IS NOT NULL")
         if type(has_audit) is not bool:
             raise RuntimeError("EMAIL_AUDIT_PROBE_UNCONFIRMED")
