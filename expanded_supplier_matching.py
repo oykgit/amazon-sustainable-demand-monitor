@@ -52,6 +52,13 @@ def money(v):
         if 1<=n<=100000:return n
     return None
 
+def assortment_kind(v):
+    v=v.strip().casefold()
+    if v=='1':return 'ONE_UNVERIFIED'
+    if v in ('n','no','false','0'):return 'NO'
+    if v in ('y','yes','true') or (v.isascii() and v.isdigit() and int(v)>1):return 'MULTIPLE_OR_YES'
+    return 'UNKNOWN'
+
 def flag(v):
     v=v.strip().casefold()
     return 'NO' if v in ('n','no','false','0') else ('YES' if v in ('y','yes','true','1') else 'UNKNOWN')
@@ -120,7 +127,7 @@ def parse(raw):
             raise ValueError('ROW_WIDTH')
         row=dict(zip(EXPECTED,fields))
         code=gtin(row['Barcode'].strip()); price=money(row['Price']); stock=number(row['Stock Level'],1000000);moq=number(row['Min Order Qty'],10000)
-        item=row['Item No'].strip(); discontinued=flag(row['Discontinued']); assortment=flag(row['Assortment'])
+        item=row['Item No'].strip(); discontinued=flag(row['Discontinued']); assortment=assortment_kind(row['Assortment'])
         counts['discontinued_'+discontinued]+=1;counts['assortment_'+assortment]+=1
         if code:counts['valid_barcode']+=1
         if price is not None:counts['numeric_price']+=1
@@ -129,8 +136,8 @@ def parse(raw):
         if code:
             # Keep ambiguous/invalid rows in the index so duplicates cannot be ignored.
             valid=(price is not None and stock is not None and moq is not None and moq>0 and stock>=moq
-                   and discontinued=='NO' and assortment=='NO' and bool(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,39}',item)))
-            index[code].append((item,price,stock,moq) if valid else None)
+                   and discontinued=='NO' and bool(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,39}',item)))
+            index[code].append((item,price,stock,moq,assortment) if valid else None)
             if valid:counts['eligible_rows']+=1
     if not counts['rows'] or not counts['valid_barcode'] or not counts['numeric_price']:raise ValueError('EMPTY_OR_INVALID_FEED')
     counts['duplicate_barcodes']=sum(len(v)>1 for v in index.values())
@@ -142,9 +149,9 @@ def match(code,fee,index):
     found=index.get(code,[])
     if not found:return {'status':'NO_EXACT_CATALOGUE_MATCH'}
     if len(found)!=1 or found[0] is None:return {'status':'CATALOGUE_MATCH_HELD'}
-    item,price,stock,moq=found[0]
-    result=dict(status='EXACT_GTIN_CATALOGUE_LEAD',supplier_item=item,price_pence=price,stock=stock,moq=moq)
-    if not isinstance(fee,dict) or fee.get('status')!='INDICATIVE_FEE_SCENARIO':return result
+    item,price,stock,moq,assortment=found[0]
+    result=dict(status='EXACT_GTIN_CATALOGUE_LEAD',supplier_item=item,price_pence=price,stock=stock,moq=moq,assortment=assortment)
+    if assortment not in ('NO','ONE_UNVERIFIED') or not isinstance(fee,dict) or fee.get('status')!='INDICATIVE_FEE_SCENARIO':return result
     # Compare MOQ and small trial batches, never assumed volume discounts.
     # UK-mainland supplier delivery, 20% acquisition VAT cash stress scenario,
     # plus illustrative £1/unit prep/inbound reserve. Not actual landed cost.
