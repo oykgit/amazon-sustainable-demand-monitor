@@ -32,6 +32,10 @@ class Ledger(PostgresLedger):
         if exists is False:return self.finish_with_previews(rows,previews)
         if exists is not True:raise RuntimeError("SUPPLIER_SCHEMA_UNCONFIRMED")
         return self._call("SELECT expanded_uk.finish_with_supplier(%s,%s::jsonb,%s::jsonb,%s::jsonb)",(self.day,*[json.dumps(x,separators=(",",":")) for x in (rows,previews,supplier)])) is True
+    def multi_supplier_ready(self):
+        return self._call("SELECT to_regprocedure('expanded_uk.finish_with_multi_supplier(date,jsonb,jsonb,jsonb,jsonb)') IS NOT NULL") is True
+    def finish_with_multi_supplier(self,rows,previews,supplier,puckator):
+        return self._call("SELECT expanded_uk.finish_with_multi_supplier(%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb)",(self.day,*[json.dumps(x,separators=(",",":")) for x in (rows,previews,supplier,puckator)])) is True
     def purge(self):
         return self._call("SELECT expanded_uk.purge()")
     def email_claim(self):
