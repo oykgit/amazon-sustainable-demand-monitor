@@ -4,10 +4,13 @@ Catalogue leads, not verified quotes or purchase instructions. No raw-data persi
 import csv
 import io
 import re
+import time
+import zipfile
+import urllib.request
 from collections import Counter, defaultdict
 from decimal import Decimal, ROUND_CEILING
 from datetime import datetime, timezone
-from expanded_wholesale_feed import download, header, MAX_ROWS, MAX_BYTES
+from expanded_wholesale_feed import download, header, MAX_ROWS, MAX_BYTES, allowed, Redirect
 
 EXPECTED=('Item No','Stock Level','Item Name','Price','Break1','Break1Price','Break2','Break2Price','Barcode','Material','Min Order Qty','Assortment','Height','Width','Depth','Individual Weight','Inner','Outer','Commodity Code','Country of Origin','Packing Info','RRP','Pack Height','Pack Width','Pack Depth','Packed Weight','First Delivery','Last Delivery','Discontinued','URL Links','Description','Colour','__IGNORED_COLUMN_33__')
 PROVIDER='SOMETHING_DIFFERENT_WHOLESALE'
@@ -53,13 +56,58 @@ def flag(v):
     v=v.strip().casefold()
     return 'NO' if v in ('n','no','false','0') else ('YES' if v in ('y','yes','true','1') else 'UNKNOWN')
 
+XLSX_FEED="https://dl.dropbox.com/s/a030cu4yrlq021d/TradeStockFull.xlsx?dl=1"
+
+def download_xlsx():
+    if not allowed(XLSX_FEED):raise ValueError("FEED_SCOPE")
+    deadline=time.monotonic()+35
+    req=urllib.request.Request(XLSX_FEED,headers={"User-Agent":"AmazonMonitor/1.0 supplier feed","Accept":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream"})
+    with urllib.request.build_opener(Redirect()).open(req,timeout=10) as resp:
+        if resp.status!=200 or not allowed(resp.geturl()):raise ValueError("FEED_RESPONSE")
+        raw=bytearray()
+        while True:
+            if time.monotonic()>deadline:raise ValueError("FEED_DEADLINE")
+            chunk=resp.read(65536)
+            if not chunk:break
+            raw.extend(chunk)
+            if len(raw)>MAX_BYTES:raise ValueError("FEED_SIZE")
+    return bytes(raw)
+
+def text_cell(v):
+    if v is None:return ""
+    if isinstance(v,str):return v
+    if type(v) is bool:return "true" if v else "false"
+    if type(v) in (int,float):
+        d=Decimal(str(v))
+        if not d.is_finite():return ""
+        return format(d.normalize(),"f")
+    return ""
+
+def xlsx_rows(raw):
+    # No extraction to disk; no macros or external links; check expanded size
+    # before loading a publicly supplied workbook.
+    from openpyxl import load_workbook
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        members=archive.infolist()
+        if len(members)>200 or sum(x.file_size for x in members)>120*1024*1024 or any(x.file_size>60*1024*1024 for x in members):raise ValueError("ZIP_SCOPE")
+        if any("vbaProject" in x.filename or "externalLinks/" in x.filename for x in members):raise ValueError("ZIP_SCOPE")
+    wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True,keep_links=False)
+    try:
+        if len(wb.worksheets)!=1:raise ValueError("WORKBOOK_SHEET_SCOPE")
+        sheet=wb.worksheets[0]
+        if (sheet.max_row or 0)>MAX_ROWS+1 or (sheet.max_column or 0)>33:raise ValueError("WORKBOOK_DIMENSIONS")
+        rows=sheet.iter_rows(min_col=1,max_col=33,values_only=True)
+        headers=tuple(text_cell(v).strip() for v in next(rows))
+        if headers[:32]!=EXPECTED[:32]:
+            print("SUPPLIER_WORKBOOK_HEADER_MATCHES",sum(a==b for a,b in zip(headers[:32],EXPECTED[:32])))
+            raise ValueError("EXACT_CONTRACT_CHANGED")
+        for row in rows:
+            yield [text_cell(v) for v in row]
+    finally:wb.close()
+
 def parse(raw):
     if not isinstance(raw,bytes) or not raw or len(raw)>MAX_BYTES:raise ValueError('FEED_SIZE')
-    cols,sep=header(raw)
-    if tuple(cols)!=EXPECTED or sep!='\t':raise ValueError('EXACT_CONTRACT_CHANGED')
-    encoding='utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig'
-    reader=csv.reader(io.StringIO(raw.decode(encoding),newline=''),delimiter=sep,strict=True)
-    next(reader)
+    reader=xlsx_rows(raw)
     index=defaultdict(list);counts=Counter()
     for fields in reader:
         if not fields or not any(fields):continue
@@ -118,7 +166,7 @@ def match(code,fee,index):
         result.update(status='INDICATIVE_RESELLING_SCENARIO',**scenario)
     return result
 
-def assess_batch(candidates,previews,deadline,fetch=download):
+def assess_batch(candidates,previews,deadline,fetch=download_xlsx):
     # Aligned list of results; no identity stored for rejected demand screens.
     results=[None]*len(candidates)
     for i,c in enumerate(candidates):
@@ -136,9 +184,9 @@ def assess_batch(candidates,previews,deadline,fetch=download):
 
 if __name__=='__main__':
     try:
-        _,stats=parse(download())
+        _,stats=parse(download_xlsx())
         print('SUPPLIER_FULL_CATALOGUE_CONTRACT_VERIFIED',stats)
     except Exception as exc:
-        known={'FEED_SIZE','EXACT_CONTRACT_CHANGED','ROW_LIMIT','ROW_WIDTH','EMPTY_OR_INVALID_FEED'}
+        known={'FEED_SIZE','EXACT_CONTRACT_CHANGED','ROW_LIMIT','ROW_WIDTH','EMPTY_OR_INVALID_FEED','ZIP_SCOPE','WORKBOOK_SHEET_SCOPE','WORKBOOK_DIMENSIONS','FEED_DEADLINE'}
         print('SUPPLIER_FULL_CATALOGUE_UNCONFIRMED',str(exc) if type(exc) is ValueError and str(exc) in known else type(exc).__name__)
         raise SystemExit(1)
