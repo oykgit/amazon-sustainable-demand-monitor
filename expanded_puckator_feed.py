@@ -9,6 +9,7 @@ import re
 import time
 import urllib.request
 from collections import Counter, defaultdict
+from decimal import Decimal
 from expanded_supplier_matching import gtin, money, number
 
 REQUIRED = {"Product Code", "EAN", "Stock Level", "Price", "Enforced"}
@@ -84,6 +85,71 @@ SAFE_KEYS=frozenset({"items","products","data","result","results","feed","produc
     "quantityincrement","minorderqty","minimumquantity","weight","weightkg","tieredpricing",
     "imagefilename","brand","rrp","extrainner","inner","cartonquantity","categories",
     "attributes","attribute","value","code","customattributes","totalcount"})
+QUANTITY_FIELDS=frozenset({
+    "enforced","enforcedqty","enforcedquantity","quantityenforced","qtyincrement","qtyincrements",
+    "qtyinc","qtyincr","quantityincrement","quantityincrements","orderincrement","orderqtyincrement",
+    "orderquantityincrement","purchaseincrement","purchaseqtyincrement","minorderqty","minorderquantity",
+    "minimumorderqty","minimumorderquantity","minimumquantity","minqty","minquantity",
+    "minsaleqty","minsalequantity","minimumsalequantity","minpurchaseqty","minpurchasequantity",
+    "minimumpurchasequantity","minimumpurchaseqty","minimumorder","minorder","orderquantity",
+    "orderqty","quantity","qty","packqty","packquantity","packsize","qtyperpack","qtyperunit",
+    "piecesperpack","unitsperpack","sellingunit","salesunit","unitqty","step","increment",
+    "qtyperinner","innerqty","inner","extrainner","cartonquantity","cartonqty"
+})
+SAFE_KEYS=SAFE_KEYS|QUANTITY_FIELDS
+
+def normalized_key(key):
+    return re.sub(r"[^a-z0-9]","",key.lower())
+
+def numeric_text(value):
+    # Decimal preserves JSON numbers exactly. Never interpret boolean, exponent
+    # or unverified locale separators as prices or quantities.
+    if type(value) is str:return value.strip()
+    if type(value) is int:return str(value)
+    if type(value) is Decimal and value.is_finite():return str(value)
+    return ""
+
+def contract_summary(rows):
+    # Only aggregate counts, for fixed labels. Normalized collisions are held.
+    fields=defaultdict(Counter)
+    collisions=0
+    known_barcodes=Counter()
+    for row in rows:
+        if not isinstance(row,dict):continue
+        groups=defaultdict(list)
+        for k,v in row.items():
+            n=normalized_key(k)
+            if n in SAFE_KEYS:groups[n].append(v)
+        row_collision=False
+        for key,vals in groups.items():
+            c=fields[key]
+            c["present"]+=1
+            if len(vals)!=1:
+                c["collision"]+=1
+                row_collision=True
+                continue
+            v=vals[0]
+            c["type_"+type(v).__name__]+=1
+            if key=="sku":
+                if isinstance(v,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}",v.strip()):c["valid_text_sku"]+=1
+            elif key=="barcode":
+                # Leading zeros cannot be safely reconstructed from numeric data.
+                g=gtin(v.strip()) if isinstance(v,str) else None
+                if g:
+                    c["valid_text_gtin"]+=1
+                    known_barcodes[g]+=1
+            elif key=="price":
+                if money(numeric_text(v)) is not None:c["valid_positive_price"]+=1
+            elif key=="stocklevel" or key in QUANTITY_FIELDS:
+                n=number(numeric_text(v),1000000)
+                if n is not None:c["valid_nonnegative_integer"]+=1
+                if n is not None and n>0:c["valid_positive_integer"]+=1
+        collisions+=int(row_collision)
+    result={k:dict(v) for k,v in sorted(fields.items())}
+    return {"field_counts":result,"rows_with_normalized_collision":collisions,
+            "unique_valid_text_barcodes":len(known_barcodes),
+            "duplicate_valid_text_barcodes":sum(n>1 for n in known_barcodes.values())}
+
 def shape(value):
     if isinstance(value,dict):
         keys={re.sub(r"[^a-z0-9]","",k.lower()) for k in value if isinstance(k,str)}
@@ -93,7 +159,7 @@ def shape(value):
 
 def diagnose(raw):
     if not isinstance(raw,bytes) or not raw or len(raw)>MAX_BYTES:raise ValueError("FEED_SIZE")
-    value=json.loads(raw,object_pairs_hook=unique_object,parse_constant=reject_constant)
+    value=json.loads(raw,object_pairs_hook=unique_object,parse_constant=reject_constant,parse_float=Decimal)
     stats={"root":shape(value)}
     # Accept only structurally bounded lists; this does not establish semantic
     # identities, prices or MOQ. Live schema has not been observed yet.
@@ -109,6 +175,7 @@ def diagnose(raw):
     stats["row_count"]=len(rows)
     stats["first_row_shape"]=shape(rows[0])
     stats["object_row_count"]=sum(isinstance(row,dict) for row in rows)
+    stats["matching_contract"]=contract_summary(rows)
     # This is descriptive only, not a confirmed live matching contract.
     return stats,stats["object_row_count"]==len(rows)
 
