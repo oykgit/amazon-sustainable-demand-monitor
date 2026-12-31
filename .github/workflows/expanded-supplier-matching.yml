@@ -1,0 +1,44 @@
+name: Expanded UK supplier matching verification
+on:
+  push:
+    branches: [expanded-supplier-matching]
+    paths: ['.github/workflows/expanded-supplier-matching.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'openpyxl==3.1.5' defusedxml
+      - name: Verify published workbook without raw data persistence
+        run: python expanded_supplier_matching.py
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expanded_uk_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]' pytest 'openpyxl==3.1.5' 'defusedxml==0.7.1'
+      - run: python -m pytest -q tests/test_expanded_supplier_matching.py tests/test_expanded_campaign.py tests/test_expanded_indicative_analysis.py tests/test_expanded_postgres.py tests/test_expanded_reporting.py tests/test_expanded_wiring.py
+        env:
+          EXPANDED_LOCAL_PG: '1'

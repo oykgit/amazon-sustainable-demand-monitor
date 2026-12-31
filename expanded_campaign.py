@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import broad_discovery_plan as plan
 import expanded_discovery_screen as screening
 from expanded_indicative_analysis import assess
+from expanded_supplier_matching import identity,assess_batch
 
 SUCCESS = "EXPANDED_PRIVATE_SCREEN_COMPLETE"
 BLOCKED = "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
@@ -34,7 +35,7 @@ def valid_details(data, ids):
         seen.add(x["asin"])
     return True
 
-def execute(ledger, fetch, now=None):
+def execute(ledger, fetch, now=None, supplier_fetch=None):
     """Execute a bounded ledger-backed campaign using an injected transport."""
     try:
         claim = ledger.claim()
@@ -98,6 +99,8 @@ def execute(ledger, fetch, now=None):
         assigned = details["assigned_families"]
         rows = []
         previews = []
+        supplier_candidates=[]
+        supplier_finish=getattr(ledger,"finish_with_supplier",None) if supplier_fetch is not None else None
         enhanced = getattr(ledger, "finish_with_previews", None)
         minute = now if now is not None else int((datetime.now(timezone.utc).timestamp()-1293840000)//60)
         for request in details["batches"]:
@@ -112,9 +115,14 @@ def execute(ledger, fetch, now=None):
                 rows.append(row)
                 if enhanced:
                     previews.append(assess(product,row,minute))
+                if supplier_finish:
+                    supplier_candidates.append((identity(product) or "HOLD") if row["result_code"]=="PRELIMINARY_DEMAND_REVIEW" else None)
         if (len(rows) != len(assigned) or step != details["planned_requests"]
                 or spent != details["planned_tokens"]):
             return abort()
+        if supplier_finish:
+            supplier=assess_batch(supplier_candidates,previews,deadline,fetch=supplier_fetch)
+            return SUCCESS if supplier_finish(rows,previews,supplier) is True else abort()
         return SUCCESS if (enhanced(rows,previews) if enhanced else ledger.finish(rows)) is True else abort()
     except Exception:
         return abort()

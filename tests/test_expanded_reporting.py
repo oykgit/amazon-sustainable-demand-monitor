@@ -46,14 +46,20 @@ class Reporting(unittest.TestCase):
             p=payload();p["rejection_counts"]=audit
             with self.assertRaises(ValueError):email_report(p)
 
+    def test_supplier_aggregate(self):
+        p=payload();p["supplier_counts"]={"EXACT_GTIN_CATALOGUE_LEAD":3}
+        self.assertIn("Exact catalogue leads; no verified cost: 3",email_report(p)[1])
+        p["supplier_counts"]={"EXACT_GTIN_CATALOGUE_LEAD":8}
+        with self.assertRaises(ValueError):email_report(p)
+
     def test_claim_wrapper_selection(self):
         from expanded_campaign_storage import Ledger
         from unittest.mock import patch
         for installed in (False,True):
             ledger=Ledger(None)
-            with patch.object(ledger,"_call",side_effect=[installed,{"day":"2026-12-27"}]) as call:
+            with patch.object(ledger,"_call",side_effect=[False,installed,{"day":"2026-12-27"}]) as call:
                 self.assertEqual(ledger.email_claim(),{"day":"2026-12-27"})
-                self.assertEqual(call.call_count,2)
+                self.assertEqual(call.call_count,3)
                 self.assertEqual(call.call_args.args[0],"SELECT expanded_uk.email_claim_with_audit()" if installed else "SELECT expanded_uk.email_claim()")
         ledger=Ledger(None)
         with patch.object(ledger,"_call",side_effect=[True,TimeoutError()]) as call:
