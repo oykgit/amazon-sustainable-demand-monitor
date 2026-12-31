@@ -67,6 +67,26 @@ class TestPuckator(unittest.TestCase):
     def test_enabled_without_approval_no_fetch(self,fetch):
         self.assertEqual(main(),0)
         fetch.assert_not_called()
+    def test_aggregate_contract_no_secrets(self):
+        raw=b'[{"sku":"ITEM1","barcode":"4006381333931","Stock Level":12,"price":2.50,"qty_increments":"3","unknown":"secret"},{"sku":"ITEM2","barcode":"4006381333931","stock_level":0,"price":"2.00","qty_increments":2}]'
+        stats,ready=diagnose(raw)
+        self.assertTrue(ready)
+        c=stats["matching_contract"]
+        self.assertEqual(c["field_counts"]["price"]["valid_positive_price"],2)
+        self.assertEqual(c["field_counts"]["stocklevel"]["valid_nonnegative_integer"],2)
+        self.assertEqual(c["field_counts"]["qtyincrements"]["valid_positive_integer"],2)
+        self.assertEqual(c["duplicate_valid_text_barcodes"],1)
+        self.assertNotIn("ITEM1",str(stats))
+        self.assertNotIn("4006381333931",str(stats))
+        self.assertNotIn("secret",str(stats))
+    def test_numeric_barcodes_and_collisions_held(self):
+        raw=b'[{"barcode":4006381333931,"price":true,"Stock Level":5,"stock_level":1,"qty_increment":"bad"}]'
+        stats,_=diagnose(raw)
+        c=stats["matching_contract"]
+        self.assertEqual(c["unique_valid_text_barcodes"],0)
+        self.assertEqual(c["rows_with_normalized_collision"],1)
+        self.assertNotIn("valid_positive_price",c["field_counts"]["price"])
+        self.assertNotIn("valid_positive_integer",c["field_counts"]["qtyincrement"])
     def test_registry(self):
         reg=registry(date(2026,12,31))
         self.assertEqual(reg[0]["Company registration"],"ACTIVE_REGISTRATION_CHECKED")
