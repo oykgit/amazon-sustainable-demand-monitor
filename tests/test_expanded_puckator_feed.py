@@ -2,7 +2,7 @@ import os
 import unittest
 from datetime import date
 from unittest.mock import patch
-from expanded_puckator_feed import allowed, parse, match, main
+from expanded_puckator_feed import allowed, parse, match, main, diagnose, download, AUTH_URL, PRODUCT_URL, APPROVAL
 from expanded_supplier_registry import registry
 
 HEADER = b"Product Code,EAN,Stock Level,Price,Enforced\n"
@@ -25,12 +25,46 @@ class TestPuckator(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse(raw)
     def test_url(self):
-        self.assertTrue(allowed("https://www.puckator.co.uk/feed?id=secret"))
+        self.assertTrue(allowed(PRODUCT_URL))
         for url in ("http://puckator.co.uk/feed", "https://puckator.co.uk.evil.com/feed", "https://evil@puckator.co.uk/feed","https://puckator.co.uk:444/feed","https://puckator.co.uk/feed#x"):
             self.assertFalse(allowed(url))
     @patch.dict(os.environ, {"PUCKATOR_UK_FEED_ENABLED":"false"},clear=True)
     @patch("expanded_puckator_feed.download")
     def test_disabled_no_fetch(self, fetch):
+        self.assertEqual(main(),0)
+        fetch.assert_not_called()
+    def test_documented_auth_one_fetch(self):
+        calls=[]
+        def fake(url,**kwargs):
+            calls.append((url,kwargs))
+            return b'"abcdefghijklmnopqrstuv"' if url==AUTH_URL else b'[{"sku":"private-product"}]'
+        raw=download(PRODUCT_URL,"example@example.invalid","test-only",fake)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0][0],AUTH_URL)
+        self.assertEqual(calls[0][1]["method"],"POST")
+        self.assertEqual(calls[1][0],PRODUCT_URL)
+        self.assertEqual(calls[1][1]["headers"]["Authorization"],"Bearer abcdefghijklmnopqrstuv")
+        self.assertNotIn("data",calls[1][1])
+        stats,ready=diagnose(raw)
+        self.assertTrue(ready)
+        self.assertNotIn("private-product",str(stats))
+    def test_wrong_url_never_authenticates(self):
+        with patch("expanded_puckator_feed.request_json") as fetch:
+            with self.assertRaises(ValueError):
+                download(PRODUCT_URL+"?x=1","example@example.invalid","test-only",fetch)
+            fetch.assert_not_called()
+    def test_diagnostic_safe_output(self):
+        stats,ready=diagnose(b'{"products":[{"Product Model":"X","EAN Barcode":"123","unknown_private_identifier":"SENSITIVE"}]}')
+        self.assertTrue(ready)
+        self.assertEqual(stats["first_row_shape"]["recognized_keys"],["eanbarcode","productmodel"])
+        self.assertNotIn("SENSITIVE",str(stats))
+        self.assertNotIn("unknown_private_identifier",str(stats))
+        with self.assertRaises(ValueError):
+            diagnose(b'[{"sku":"a","sku":"b"}]')
+        self.assertFalse(diagnose(b'{"message":"invalid"}')[1])
+    @patch.dict(os.environ, {"PUCKATOR_UK_FEED_ENABLED":"true"},clear=True)
+    @patch("expanded_puckator_feed.download")
+    def test_enabled_without_approval_no_fetch(self,fetch):
         self.assertEqual(main(),0)
         fetch.assert_not_called()
     def test_registry(self):
