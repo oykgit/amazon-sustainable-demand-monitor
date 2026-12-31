@@ -8,6 +8,7 @@ import broad_discovery_plan as plan
 import expanded_discovery_screen as screening
 from expanded_indicative_analysis import assess
 from expanded_supplier_matching import identity,assess_batch
+from expanded_puckator_matching import assess_batch as assess_puckator
 
 SUCCESS = "EXPANDED_PRIVATE_SCREEN_COMPLETE"
 BLOCKED = "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
@@ -35,7 +36,7 @@ def valid_details(data, ids):
         seen.add(x["asin"])
     return True
 
-def execute(ledger, fetch, now=None, supplier_fetch=None):
+def execute(ledger, fetch, now=None, supplier_fetch=None, puckator_fetch=None):
     """Execute a bounded ledger-backed campaign using an injected transport."""
     try:
         claim = ledger.claim()
@@ -122,6 +123,9 @@ def execute(ledger, fetch, now=None, supplier_fetch=None):
             return abort()
         if supplier_finish:
             supplier=assess_batch(supplier_candidates,previews,deadline,fetch=supplier_fetch)
+            if puckator_fetch is not None:
+                puckator=assess_puckator(supplier_candidates,deadline,puckator_fetch)
+                return SUCCESS if ledger.finish_with_multi_supplier(rows,previews,supplier,puckator) is True else abort()
             return SUCCESS if supplier_finish(rows,previews,supplier) is True else abort()
         return SUCCESS if (enhanced(rows,previews) if enhanced else ledger.finish(rows)) is True else abort()
     except Exception:

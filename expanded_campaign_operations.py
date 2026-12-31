@@ -10,8 +10,10 @@ from expanded_screening_audit import visible_audit
 from expanded_commercial_live import analyse
 from expanded_commercial_source_operations import preview as source_preview
 from expanded_supplier_matching import download_xlsx as supplier_download
+from expanded_puckator_feed import download as puckator_download, allowed as puckator_allowed
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
+PUCKATOR_APPROVAL="AUTHORIZE_PUCKATOR_READ_ONLY_MATCHING_WITHIN_CAMPAIGN"
 RETENTION_RELEASED=True
 EMAIL_RELEASED=True
 OLDER_DISABLED=("STAGE5P_DISCOVERY_ENABLED","STAGE5O_DISCOVERY_ENABLED","STAGE5N_DISCOVERY_ENABLED",
@@ -33,6 +35,12 @@ def run_live(env=None):
         # Claim fixes the campaign day; transport permits only that day's terms.
         def fetch(request,deadline,gate):
             return exchange(request,key,deadline,gate,ledger.campaign_day)
+        if e.get("PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED")=="true":
+            if (e.get("PUCKATOR_UK_MATCH_APPROVAL")!=PUCKATOR_APPROVAL or not puckator_allowed(e.get("PUCKATOR_UK_FEED_URL")) or not e.get("PUCKATOR_UK_EMAIL") or not e.get("PUCKATOR_UK_PASSWORD") or not ledger.multi_supplier_ready()):
+                return "PUCKATOR_MATCHING_CONFIGURATION_REQUIRED"
+            def puckator_fetch():
+                return puckator_download(e["PUCKATOR_UK_FEED_URL"],e["PUCKATOR_UK_EMAIL"],e["PUCKATOR_UK_PASSWORD"])
+            return execute(ledger,fetch,supplier_fetch=supplier_download,puckator_fetch=puckator_fetch)
         return execute(ledger,fetch,supplier_fetch=supplier_download)
     except Exception:return "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
 
@@ -133,6 +141,24 @@ def render_workspace(st):
         st.caption("Exact GTIN catalogue leads from Something Different Wholesale. Assumes catalogue price per single item and UK mainland delivery; illustrative 20% acquisition VAT, £1/unit prep/inbound and €1.25/£ cash stress. Numeric assortment 1 is unverified. Not actual quotations, tax advice, verified profit, or purchase recommendations. Generic/private-label suitability requires a separate manufacturing and IP assessment.")
         st.dataframe(supplier_rows,use_container_width=True,hide_index=True)
     else:st.info("No currently visible supplier matches. No inference about unsearched suppliers.")
+    st.subheader("Puckator UK catalogue comparison")
+    puckator_rows=[]
+    puckator_counts=Counter()
+    for r in evidence:
+        v=r.get("puckator_preview") if isinstance(r,dict) else None
+        if not isinstance(v,dict):continue
+        puckator_counts[v["status"]]+=1
+        if v["status"]=="EXACT_GTIN_CATALOGUE_LEAD":
+            item={"ASIN":r["asin"],"Family":r["family"],"Puckator item":v["supplier_item"],"Puckator catalogue GBP":v["price_pence"]/100,"Stock":v["stock"],"Order increment":v["order_increment"]}
+            sdw=r.get("supplier_preview")
+            if isinstance(sdw,dict) and sdw.get("status") in ("EXACT_GTIN_CATALOGUE_LEAD","INDICATIVE_RESELLING_SCENARIO"):
+                item["SDW catalogue GBP"]=sdw["price_pence"]/100
+            puckator_rows.append(item)
+    if puckator_counts:st.write(dict(puckator_counts))
+    if puckator_rows:
+        st.caption("Exact barcode leads only. Prices are catalogue values; pack, VAT basis, MOQ, delivery, marketplace rights and landed costs are not a like-for-like comparison.")
+        st.dataframe(puckator_rows,use_container_width=True,hide_index=True)
+    else:st.info("No currently visible Puckator catalogue leads. Automated matching may be disabled or evidence expired.")
     st.subheader("Commercial research queue")
     try:
         commercial=analyse(evidence)

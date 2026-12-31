@@ -87,6 +87,11 @@ jobs:
           python expanded_campaign_operations.py --mode purge | grep -Fx EXPANDED_RETENTION_CHECKED
       - name: Run bounded discovery
         env:
+          PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED: ${{ vars.PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED }}
+          PUCKATOR_UK_MATCH_APPROVAL: ${{ vars.PUCKATOR_UK_MATCH_APPROVAL }}
+          PUCKATOR_UK_FEED_URL: ${{ vars.PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED == 'true' && secrets.PUCKATOR_UK_FEED_URL || '' }}
+          PUCKATOR_UK_EMAIL: ${{ vars.PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED == 'true' && secrets.PUCKATOR_UK_EMAIL || '' }}
+          PUCKATOR_UK_PASSWORD: ${{ vars.PUCKATOR_UK_AUTOMATED_MATCHING_ENABLED == 'true' && secrets.PUCKATOR_UK_PASSWORD || '' }}
           RECOVERY_DAY: ${{ inputs.recovery_day }}
           REQUEST_MODE: ${{ inputs.mode }}
         run: |

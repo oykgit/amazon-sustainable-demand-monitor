@@ -18,7 +18,7 @@ class ExpandedPostgres(unittest.TestCase):
             for role in ("monitor_ingestion","monitor_reader"):
                 if not c.execute("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=%s)",(role,)).fetchone()[0]:
                     c.execute("CREATE ROLE "+role+" NOLOGIN")
-            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql","expanded_commercial_source.sql","expanded_uk_indicative.sql","expanded_uk_supplier.sql"):
+            for name in ("stage5d_commissioning.sql","stage5e_private_evidence.sql","stage5g_root_recovery.sql","stage5i_batch_verification.sql","stage5k_live_discovery.sql","stage5l_evidence_settlement.sql","stage5n_category_validation.sql","stage5o_product_discovery.sql","stage5p_operations.sql","expanded_uk_campaign.sql","expanded_uk_screening_audit.sql","expanded_commercial_source.sql","expanded_uk_indicative.sql","expanded_uk_supplier.sql","expanded_uk_puckator.sql"):
                 c.execute(Path("sql",name).read_text())
     def owner(self):return self.pg.connect(self.dsn)
     def connect(self,role="monitor_ingestion"):
@@ -136,6 +136,26 @@ class ExpandedPostgres(unittest.TestCase):
         self.assertEqual(data["evidence"][0]["supplier_preview"],preview)
         with self.owner() as c:
             self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.finish_with_supplier(date,jsonb,jsonb,jsonb)','EXECUTE')").fetchone()[0])
+            c.execute("UPDATE expanded_uk.policy SET approved=false")
+        self.assertEqual(read_dashboard(lambda:self.connect("monitor_reader"))["evidence"],[])
+        self.assertEqual(self.ledger.purge(),1)
+
+    def test_puckator_preview_atomic_permissions_retention(self):
+        self.progress([10]*7+[1])
+        base=dict(family="cleaning_brush",result_code="PRELIMINARY_DEMAND_REVIEW",asin="B000000001",
+            months=12,signal_months=12,price_pence=1500,offer_count=2,cost_ceiling_pence=500)
+        fee=dict(status="INDICATIVE_FEE_SCENARIO",sale_pence=1500,current_price_pence=1500,
+            referral_pence=225,fulfilment_pence=250,vat_scenario_pence=250,
+            extra_reserve_pence=200,target_contribution_pence=300,max_landed_pence=275)
+        supplier={"status":"NO_EXACT_CATALOGUE_MATCH"}
+        puckator={"status":"EXACT_GTIN_CATALOGUE_LEAD","supplier_item":"P1","price_pence":250,"stock":100,"order_increment":5}
+        self.assertTrue(self.ledger.multi_supplier_ready())
+        self.assertFalse(self.ledger.finish_with_multi_supplier([base],[fee],[supplier],[dict(puckator,order_increment=101)]))
+        self.assertTrue(self.ledger.finish_with_multi_supplier([base],[fee],[supplier],[puckator]))
+        data=read_dashboard(lambda:self.connect("monitor_reader"))
+        self.assertEqual(data["evidence"][0]["puckator_preview"],puckator)
+        with self.owner() as c:
+            self.assertFalse(c.execute("SELECT has_function_privilege('monitor_reader','expanded_uk.finish_with_multi_supplier(date,jsonb,jsonb,jsonb,jsonb)','EXECUTE')").fetchone()[0])
             c.execute("UPDATE expanded_uk.policy SET approved=false")
         self.assertEqual(read_dashboard(lambda:self.connect("monitor_reader"))["evidence"],[])
         self.assertEqual(self.ledger.purge(),1)
