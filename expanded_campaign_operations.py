@@ -9,6 +9,7 @@ from stage5p_operations import connection
 from expanded_screening_audit import visible_audit
 from expanded_commercial_live import analyse
 from expanded_commercial_source_operations import preview as source_preview
+from expanded_supplier_matching import download_xlsx as supplier_download
 
 APPROVAL="AUTHORIZE_EXPANDED_UK_SEVEN_DAYS_980_TOKENS"
 RETENTION_RELEASED=True
@@ -32,7 +33,7 @@ def run_live(env=None):
         # Claim fixes the campaign day; transport permits only that day's terms.
         def fetch(request,deadline,gate):
             return exchange(request,key,deadline,gate,ledger.campaign_day)
-        return execute(ledger,fetch)
+        return execute(ledger,fetch,supplier_fetch=supplier_download)
     except Exception:return "EXPANDED_BLOCKED_OR_UNCERTAIN_NO_RETRY"
 
 def purge(env=None):
@@ -110,6 +111,24 @@ def render_workspace(st):
             st.dataframe(fee_rows,use_container_width=True,hide_index=True)
     else:
         st.info("No current fee or variant preview; unavailable data is not zero.")
+    st.subheader("Supplier catalogue and indicative reselling scenarios")
+    supplier_rows=[]
+    supplier_counts=Counter()
+    for r in evidence:
+        v=r.get("supplier_preview") if isinstance(r,dict) else None
+        if not isinstance(v,dict):continue
+        supplier_counts[v["status"]]+=1
+        if v["status"] in ("EXACT_GTIN_CATALOGUE_LEAD","INDICATIVE_RESELLING_SCENARIO"):
+            item={"ASIN":r["asin"],"Family":r["family"],"Supplier item":v["supplier_item"],"Stock":v["stock"],"MOQ":v["moq"],"Catalogue GBP":v["price_pence"]/100,"Status":v["status"],"Assortment basis":v["assortment"]}
+            if v["status"]=="INDICATIVE_RESELLING_SCENARIO":
+                item.update({"Trial units":v["quantity"],"Capital EUR scenario":v["capital_eur_cents"]/100,"Landed GBP scenario":v["landed_pence"]/100,"Contribution GBP scenario":v["net_pence"]/100,"ROI scenario %":v["roi_basis_points"]/100})
+            supplier_rows.append(item)
+    if supplier_counts:st.write(dict(supplier_counts))
+    if supplier_rows:
+        supplier_rows.sort(key=lambda r:(-r.get("Contribution GBP scenario",-100000),r.get("Capital EUR scenario",100000)))
+        st.caption("Exact GTIN catalogue leads from Something Different Wholesale. Assumes catalogue price per single item and UK mainland delivery; illustrative 20% acquisition VAT, £1/unit prep/inbound and €1.25/£ cash stress. Numeric assortment 1 is unverified. Not actual quotations, tax advice, verified profit, or purchase recommendations. Generic/private-label suitability requires a separate manufacturing and IP assessment.")
+        st.dataframe(supplier_rows,use_container_width=True,hide_index=True)
+    else:st.info("No currently visible supplier matches. No inference about unsearched suppliers.")
     st.subheader("Commercial research queue")
     try:
         commercial=analyse(evidence)
