@@ -65,7 +65,11 @@ def parse(raw):
         if not fields or not any(fields):continue
         counts['rows']+=1
         if counts['rows']>MAX_ROWS:raise ValueError('ROW_LIMIT')
-        if len(fields)!=len(EXPECTED):raise ValueError('ROW_WIDTH')
+        # The ignored final header may have no corresponding trailing cell.
+        if len(fields)==len(EXPECTED)-1:fields.append('')
+        if len(fields)!=len(EXPECTED):
+            print('SUPPLIER_ROW_WIDTH',len(fields))
+            raise ValueError('ROW_WIDTH')
         row=dict(zip(EXPECTED,fields))
         code=gtin(row['Barcode'].strip()); price=money(row['Price']); stock=number(row['Stock Level'],1000000);moq=number(row['Min Order Qty'],10000)
         item=row['Item No'].strip(); discontinued=flag(row['Discontinued']); assortment=flag(row['Assortment'])
@@ -117,7 +121,9 @@ def match(code,fee,index):
 def assess_batch(candidates,previews,deadline,fetch=download):
     # Aligned list of results; no identity stored for rejected demand screens.
     results=[None]*len(candidates)
-    eligible=[i for i,c in enumerate(candidates) if c is not None]
+    for i,c in enumerate(candidates):
+        if c=="HOLD":results[i]={"status":"PRODUCT_IDENTIFIER_OR_PACK_HOLD"}
+    eligible=[i for i,c in enumerate(candidates) if c not in (None,"HOLD")]
     if not eligible:return results
     try:
         if (deadline-datetime.now(timezone.utc)).total_seconds()<90:raise ValueError('DEADLINE_BUFFER')
