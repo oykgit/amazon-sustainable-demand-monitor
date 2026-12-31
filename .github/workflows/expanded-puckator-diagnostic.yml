@@ -1,11 +1,17 @@
 name: Expanded UK Puckator authorized feed diagnostic
 on:
   workflow_dispatch:
+    inputs:
+      confirm_read_only:
+        description: Authorize one token request and one read-only product feed request
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && vars.PUCKATOR_UK_FEED_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.PUCKATOR_UK_FEED_ENABLED == 'true' && inputs.confirm_read_only
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -18,4 +24,7 @@ jobs:
       - run: python expanded_puckator_feed.py
         env:
           PUCKATOR_UK_FEED_ENABLED: ${{ vars.PUCKATOR_UK_FEED_ENABLED }}
+          PUCKATOR_UK_API_APPROVAL: AUTHORIZE_ONE_PUCKATOR_READ_ONLY_DIAGNOSTIC
           PUCKATOR_UK_FEED_URL: ${{ secrets.PUCKATOR_UK_FEED_URL }}
+          PUCKATOR_UK_EMAIL: ${{ secrets.PUCKATOR_UK_EMAIL }}
+          PUCKATOR_UK_PASSWORD: ${{ secrets.PUCKATOR_UK_PASSWORD }}
