@@ -1,0 +1,24 @@
+name: Expanded UK intelligence stage 1 offline acceptance
+on:
+  push:
+    branches: [expanded-intelligence-stage1]
+    paths: ['.github/workflows/expanded-rejection-recovery-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          set -euo pipefail
+          for pattern in test_expanded_rejection_recovery.py test_expanded_campaign.py test_expanded_commercial_live.py test_expanded_indicative_analysis.py test_expanded_wiring.py test_expanded_reporting.py test_broad_discovery_plan.py; do
+            python -m unittest discover -s tests -p "$pattern" -v
+          done
